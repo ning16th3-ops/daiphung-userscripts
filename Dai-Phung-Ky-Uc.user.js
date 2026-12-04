@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Đại Phụng · Ký ức chuyển chat
 // @namespace    local.daiphung.memory
-// @version      1.0.3
+// @version      1.0.4
 // @description  Bản cho ván Đại Phụng Đả Canh Nhân, làm lại từ Thương Minh · Ký ức 3.10.3; khớp prompt GM từ v87. Chuyển chat 2.2 (SAVE BLOCK + hồ sơ, KHÔI PHỤC TIẾN TRÌNH): ngày D, Bảng Nhiệm vụ, /xet, gói canon và phụ lục. Tự nén hồ sơ NPC vắng mặt lâu. Giữ màn hình sáng khi chuẩn bị chuyển chat. GM SECRET chỉ tiếng Trung. Không gọi API riêng.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
@@ -99,7 +99,7 @@ NGUỒN VÀ ĐỘ CHÍNH XÁC
 
 GIẢM TRÙNG, GIỮ ĐIỀU QUAN TRỌNG
 - Mỗi dữ kiện có một chỗ chính trong gói chuyển chat. Chỉ số, tiền, hành trang, Tạo Hóa Đan, Nhiệm vụ đang mở, các tuyến 线 và 【GM笔记】 đã đủ trong /save thì KHÔNG chép lại ở hồ sơ. Khi cần nói về hệ quả, dùng tên ngắn và tham chiếu /save.
-- Mỗi NPC có một hồ sơ ở [2]. Không lập thêm bảng quan hệ, bảng xưng hô hoặc danh sách ngoại hình trùng ở các mục khác. Giữ nhận dạng đặc trưng, tính cách và giọng nói đã thể hiện, xưng hô hai chiều (kiểu cổ trang đã dùng trong ván), nguyên nhân quan hệ, tri thức/điều chưa biết/hiểu sai và nguồn tiếp cận.
+- Mỗi NPC có một hồ sơ ở [2]. Không lập thêm bảng quan hệ hoặc danh sách ngoại hình trùng ở các mục khác. Giữ nhận dạng đặc trưng, tính cách và giọng nói đã thể hiện, dòng Xưng hô, nguyên nhân quan hệ, tri thức/điều chưa biết/hiểu sai và nguồn tiếp cận.
 - Lời hứa, món nợ, lịch hẹn và hạn chót chỉ liệt kê ở [4] (nhiệm vụ của Bảng Nhiệm vụ đã có trong /save, không chép lại); tổng quan không nhắc lại nguyên danh sách. Địa điểm chỉ giữ nơi ở, nơi làm việc hoặc nơi còn liên quan; bỏ tuyến đường đã đi xong không để lại hậu quả.
 - Việc đã khép lại: một dòng kết quả và hậu quả còn tồn tại. Timeline chỉ giữ lựa chọn/bước ngoặt và quan hệ nhân quả; bỏ diễn lại từng động tác, đi đường, mua bán vụn, phép cộng tiền/tiến độ đã chốt. Chi tiết làm đổi quyền sở hữu, danh tính công khai, nhận thức NPC hoặc nghĩa vụ vẫn phải giữ. Hướng đi của /xet và gợi ý chưa chọn KHÔNG đưa vào timeline hoặc hồ sơ như sự kiện; kể cả khi người chơi gõ số, chỉ ghi kết quả thực sự được GM kể ở lượt sau.
 - Không ép số chữ. Dùng dung lượng cho dữ kiện độc nhất, NPC, điều chưa giải quyết và điểm dừng; không cắt dữ kiện chỉ vì đã lâu hoặc phiên này chưa nhắc. NPC ít hoạt động vẫn giữ hồ sơ ngắn đủ nhận ra.
@@ -119,7 +119,7 @@ Thân phận thật/công khai/ngụy trang, ai biết thân phận nào; chức
 
 [2. HỒ SƠ NHÂN VẬT]
 Người chơi: giữ nhận dạng, thói quen, cách hành xử và dữ kiện phù hợp từ profile; profile không được chép riêng sang chat mới. Chỉ bỏ số liệu đã đủ trong /save.
-Từng NPC mở đầu bằng đúng một dòng 'NPC: Tên Hán-Việt (中文名) | Gọi là: tên khác'; tên và nhận dạng riêng; tính cách/giọng nói; xưng hô hai chiều và ngoại lệ; quan hệ hiện tại + sự kiện làm đổi quan hệ; tình trạng và vị trí cuối biết; biết gì, KHÔNG biết gì, hiểu sai gì, nguồn và danh tính đã gặp; việc riêng còn ảnh hưởng. Không suy diễn nội tâm. Mỗi dữ kiện ghi một lần.
+Từng NPC mở đầu bằng đúng hai dòng 'NPC: Tên Hán-Việt (中文名) | Gọi là: tên khác' rồi 'Xưng hô: Hứa Thất An xưng …, gọi …; NPC xưng …, gọi …', dòng Xưng hô chép đúng chữ trong thoại gần nhất của hai người; tên và nhận dạng riêng; tính cách/giọng nói; quan hệ hiện tại + sự kiện làm đổi quan hệ; tình trạng và vị trí cuối biết; biết gì, KHÔNG biết gì, hiểu sai gì, nguồn và danh tính đã gặp; việc riêng còn ảnh hưởng. Không suy diễn nội tâm. Mỗi dữ kiện ghi một lần.
 
 [3. DÒNG THỜI GIAN]
 Mốc [Turn/ngày nếu biết]: biến cố hoặc lựa chọn ĐÃ DIỄN RA -> kết quả -> hậu quả chưa được ghi ở mục khác. Mốc đã khép lại nén một dòng; giữ nguyên nhân dẫn đến cục diện và thay đổi tri thức/quan hệ. Các gợi ý 2–5 lựa chọn chưa được người chơi lựa chọn KHÔNG phải sự kiện; nếu người chơi gõ số, chỉ tính hành động và kết quả đã thực sự diễn ra ở lượt GM tiếp theo. Không lặp thông số hoặc tường thuật lại cảnh.
@@ -162,7 +162,7 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     const blocks = [...String(text).matchAll(/^(`{3,})[^\n]*\n([\s\S]*?)^\1\s*$/gm)].map(m => normalize(m[2]));
     return { save: blocks.find(isSave), summary: blocks.find(isDB) };
   }
-  const NPC_FORMAT = 'NPC: Tên Hán-Việt (中文名) | Gọi là: tên khác nếu có\nMỗi NPC mở đầu bằng đúng một dòng như trên, tên Trung đặt trong ngoặc. NPC có trong nguyên tác: một dòng nhận dạng, rồi quan hệ với Hứa Thất An và nguyên nhân, xưng hô hai chiều, điều biết/chưa biết/hiểu sai cùng nguồn (tận mắt thấy hay ai kể), tình trạng và vị trí cuối biết, điểm đã lệch khỏi nguyên tác; không chép tiểu sử nguyên tác. NPC tự tạo: ghi đủ nhận dạng, tính cách/giọng nói cùng các mục trên. NPC đã chết: một dòng (chết khi nào, do ai, ân oán còn lại). Thái độ thật và ý định giấu kín của NPC không ghi ở đây mà ghi ở GM SECRET.';
+  const NPC_FORMAT = 'NPC: Tên Hán-Việt (中文名) | Gọi là: tên khác nếu có\nXưng hô: Hứa Thất An xưng …, gọi …; NPC xưng …, gọi …\nMỗi NPC mở đầu bằng đúng hai dòng như trên, tên Trung đặt trong ngoặc; dòng Xưng hô chép đúng chữ trong thoại gần nhất của hai người. NPC có trong nguyên tác: một dòng nhận dạng, rồi quan hệ với Hứa Thất An và nguyên nhân, điều biết/chưa biết/hiểu sai cùng nguồn (tận mắt thấy hay ai kể), tình trạng và vị trí cuối biết, điểm đã lệch khỏi nguyên tác; không chép tiểu sử nguyên tác. NPC tự tạo: ghi đủ nhận dạng, tính cách/giọng nói cùng các mục trên. NPC đã chết: một dòng (chết khi nào, do ai, ân oán còn lại). Thái độ thật và ý định giấu kín của NPC không ghi ở đây mà ghi ở GM SECRET.';
   const PARTS = {
     characters: { keys: ['2'], label: 'Hồ sơ nhân vật', outline: '[2. HỒ SƠ NHÂN VẬT]\nNGƯỜI CHƠI:\nNhận dạng, thói quen, cách hành xử và dữ kiện profile cần dùng (profile không được chép riêng sang chat mới); kiến thức thế giới cũ đã đem ra dùng và ai đã thấy; tu vi đang cho người ngoài thấy (Ẩn tu vi) và ai biết tu vi thật. Không chép số liệu đã có trong /save.\n' + NPC_FORMAT + '\nNPC nguyên tác chưa từng tiếp xúc người chơi: không ghi.' },
     timeline: { keys: ['3', '4'], label: 'Diễn biến và việc còn treo', outline: '[3. DÒNG THỜI GIAN]\nMốc [ngày D/Turn]: bước ngoặt -> kết quả -> hậu quả. Ghi rõ chỗ ván đã lệch khỏi nguyên tác (ai sống, ai chết, việc nào xảy ra khác đi hoặc chưa xảy ra).\n[4. VIỆC CÒN TREO VÀ ĐIỂM DỪNG]\nLời hứa, món nợ, lịch hẹn, hạn chót/kích hoạt, trạng thái đã/chưa làm (nhiệm vụ của Bảng Nhiệm vụ đã có trong /save, không chép lại); thói quen đã giao; điểm dừng chính xác và đang chờ ai đáp. Không lặp số liệu.' },
@@ -230,7 +230,7 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
   const ZH_NAME = /[（(]\s*([\u3400-\u9fff\uF900-\uFAFF·・]{1,16})\s*[)）]/u;
   const ZH_ONLY = /^[\u3400-\u9fff\uF900-\uFAFF·・]{1,16}$/u;
   const NPC_FIRST_BATCH = 10, NPC_BATCH = 15;
-  // Nén: NPC còn sống vắng mặt NPC_COMPRESS_AT lần chuyển chat liền thì được viết lại thành 2 dòng.
+  // Nén: NPC còn sống vắng mặt NPC_COMPRESS_AT lần chuyển chat liền thì được viết lại thành 3 dòng.
   const NPC_COMPRESS_AT = 3, NPC_COMPRESS_BATCH = 25, NPC_SHORT = 300;
   const lowerNFC = t => String(t || '').normalize('NFC').toLowerCase();
   const MARK_LINE = /^\s*(?:[-•*]\s*)?(?:Vắng mặt|Đã nén)\s*[:：]/u;
@@ -378,7 +378,7 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     if (!/^characters/.test(kind) || !plan || plan.legacy) return '';
     const names = list => list.map(k => plan.labels?.[k] || k).join(', '), batches = plan.batches || [[]], absent = plan.absent || [];
     const idx = Number(kind.slice(10)) - 1;
-    if (kind !== 'characters' && plan.compressFrom && idx >= plan.compressFrom) return '\n\nNÉN HỒ SƠ NPC CŨ: Các NPC sau đã vắng mặt ' + NPC_COMPRESS_AT + ' lần chuyển chat liền. Lượt này CHỈ viết hồ sơ RÚT GỌN cho họ: ' + names(batches[idx] || []) + '. Mỗi người đúng 2 dòng: dòng NPC: như định dạng bên dưới, rồi MỘT dòng gồm nhận dạng ngắn, quan hệ với người chơi, xưng hô hai chiều, ân oán/món nợ/lời hứa còn treo, điều họ biết về bí mật của người chơi (nếu có), vị trí cuối biết. Bỏ chi tiết vụn và chuyện cũ đã khép lại. Không viết NGƯỜI CHƠI, không viết NPC khác.';
+    if (kind !== 'characters' && plan.compressFrom && idx >= plan.compressFrom) return '\n\nNÉN HỒ SƠ NPC CŨ: Các NPC sau đã vắng mặt ' + NPC_COMPRESS_AT + ' lần chuyển chat liền. Lượt này CHỈ viết hồ sơ RÚT GỌN cho họ: ' + names(batches[idx] || []) + '. Mỗi người đúng 3 dòng: dòng NPC: và dòng Xưng hô: như định dạng bên dưới, rồi MỘT dòng gồm nhận dạng ngắn, quan hệ với người chơi, ân oán/món nợ/lời hứa còn treo, điều họ biết về bí mật của người chơi (nếu có), vị trí cuối biết. Bỏ chi tiết vụn và chuyện cũ đã khép lại. Không viết NGƯỜI CHƠI, không viết NPC khác.';
     if (kind !== 'characters') return '\n\nPHÂN NHÓM HỒ SƠ: Lượt này CHỈ viết hồ sơ đầy đủ cho các NPC cũ sau, mỗi người một hồ sơ theo định dạng NPC: bên dưới: ' + names(batches[Number(kind.slice(10)) - 1] || []) + '. Không viết NGƯỜI CHƠI, không viết NPC khác.';
     if (!batches.flat().length && !absent.length) return '\n\nHỒ SƠ NPC: Lượt này viết NGƯỜI CHƠI và TẤT CẢ NPC (cũ lẫn mới) theo định dạng NPC: bên dưới, kể cả khi hồ sơ cũ viết theo kiểu khác.';
     let note = '\n\nPHÂN NHÓM HỒ SƠ: Lượt này viết NGƯỜI CHƠI, MỌI NPC MỚI chưa có trong hồ sơ cũ' + (batches[0].length ? ', và các NPC cũ sau: ' + names(batches[0]) : '') + '.';
