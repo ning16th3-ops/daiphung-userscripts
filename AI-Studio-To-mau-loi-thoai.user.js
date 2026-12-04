@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.1
+// @version      1.7.2
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -605,19 +605,23 @@
     }
     lopNut.style.display = '';
     const cao = window.innerHeight || 800, thay = new Set();
+    // nút của từng lượt nằm cùng lề trái với cột nút, không chui lên đè cột nút
+    let cotTrai = 4, sanTren = 64;
+    try { const kr = khung && khung.getBoundingClientRect(); if (kr && kr.width > 0) { cotTrai = Math.round(kr.left); sanTren = Math.round(kr.bottom) + 6; } } catch (e) {}
     for (const t of cacLuot()) {
       const r = t.getBoundingClientRect();
-      if (r.height <= 0 || r.bottom < 100 || r.top > cao - 40) continue;
+      if (r.height <= 0 || r.bottom < sanTren + 30 || r.top > cao - 40) continue;
       let b = nutCuaLuot.get(t);
       if (!b) {
         b = document.createElement('button');
         b.type = 'button'; b.textContent = '🔊'; b.title = 'Đọc lượt này';
-        b.style.cssText = 'position:fixed;width:30px;height:30px;border-radius:50%;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.7);color:#fff;font-size:14px;line-height:1;cursor:pointer;opacity:.65;padding:0;';
+        b.style.cssText = 'position:fixed;width:24px;height:24px;border-radius:50%;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.7);color:#fff;font-size:11px;line-height:1;cursor:pointer;opacity:.65;padding:0;';
         b.addEventListener('click', () => { dungDoc(); batDauDoc(t); });
         nutCuaLuot.set(t, b); lopNut.appendChild(b);
       }
-      b.style.top = Math.min(Math.max(r.top + 4, 64), r.bottom - 34) + 'px'; // lượt dài thì nút bám mép trên màn hình
-      b.style.left = Math.max(0, r.right - 36) + 'px';
+      const tren = Math.min(Math.max(r.top + 4, sanTren), r.bottom - 28);   // lượt dài thì nút bám ngay dưới cột nút
+      b.style.top = tren + 'px';
+      b.style.left = (cotTrai + 2) + 'px';
       b.style.display = coDoc ? '' : 'none';
       thay.add(t);
       // nút xem bản cũ, chỉ hiện khi lượt này có bản cũ
@@ -626,13 +630,13 @@
       if (soBan && !c) {
         c = document.createElement('button');
         c.type = 'button'; c.title = 'Xem các bản đã gen trước của lượt này';
-        c.style.cssText = 'position:fixed;height:30px;min-width:38px;border-radius:15px;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.7);color:#fff;font-size:12px;line-height:1;cursor:pointer;opacity:.75;padding:0 6px;';
+        c.style.cssText = 'position:fixed;height:22px;min-width:28px;border-radius:11px;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.7);color:#fff;font-size:11px;line-height:1;cursor:pointer;opacity:.75;padding:0 4px;';
         c.addEventListener('click', () => moKhungBan(t));
         nutBanCuaLuot.set(t, c); lopNut.appendChild(c);
       }
       if (c) {
-        c.textContent = '↶' + soBan;
-        c.style.top = b.style.top; c.style.left = Math.max(0, r.right - 80) + 'px';
+        if (c.textContent !== '↶' + soBan) c.textContent = '↶' + soBan;   // chỉ ghi khi đổi, để không tự gây quét lại
+        c.style.top = (tren + 27) + 'px'; c.style.left = cotTrai + 'px';
         c.style.display = soBan ? '' : 'none';
       }
     }
