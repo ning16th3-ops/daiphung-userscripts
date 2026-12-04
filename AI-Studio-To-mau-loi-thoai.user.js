@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.3
+// @version      1.7.4
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -264,7 +264,7 @@
     gieo: doc('gieo', true),     // kèm số gieo vào tin gửi đi
     doc: doc('doc', true),       // nút đọc thành tiếng
     nhe: doc('nhe', true),       // bỏ vẽ các lượt ngoài màn hình
-    anCu: doc('ancu', false),    // chỉ hiện các lượt cuối
+    anCu: doc('ancu', false),    // gỡ lượt cũ khỏi trang, giữ các lượt cuối
     giuLuot: Math.min(400, Math.max(20, Number(doc('giuluot', 60)) || 60)),
     ten: doc('ten', true),       // chạm tên để xem lại
     banCu: doc('bancu', true),   // giữ bản cũ khi gen lại
@@ -308,7 +308,6 @@
     }
     if (coHighlight && cfg.ten) css.push('::highlight(dp-ten){text-decoration:underline dotted;text-decoration-color:rgba(128,128,128,.7);text-underline-offset:3px;}');
     if (cfg.nhe && !kyUcBan) css.push('ms-chat-turn{content-visibility:auto;contain-intrinsic-size:auto 500px;}');
-    if (cfg.anCu && !kyUcBan) css.push('ms-chat-turn[data-dp-cu]{display:none !important;}');
     if (cfg.an) {
       css.push('[data-dp-an="dong"]{font-size:0 !important;line-height:0 !important;cursor:pointer;}');
       css.push('[data-dp-an="dong"] *{display:none !important;}');
@@ -327,7 +326,8 @@
   const laModel = turn => !turn.querySelector('.chat-turn-container.user,[data-turn-role="User"],[data-turn-role="user"]');
   // Lượt Thinking kiểu mới là một lượt riêng: không tô, không đọc, không ghi tên, không ghi nhiệm vụ từ nó.
   const laLuotNghi = turn => !!(turn.matches('.thought-activity-host') || turn.querySelector('ms-agent-activity-steps,.thought-activity-host'));
-  const cacLuot = () => Array.from(document.querySelectorAll('ms-chat-turn')).filter(t => laModel(t) && !laLuotNghi(t));
+  let dsLuotNho = null;   // nhớ đệm, bỏ mỗi khi trang đổi, để lúc vuốt không phải rà lại cả chat
+  const cacLuot = () => dsLuotNho || (dsLuotNho = Array.from(document.querySelectorAll('ms-chat-turn')).filter(t => laModel(t) && !laLuotNghi(t)));
 
   // Chỉ xử lý các lượt đang ở gần màn hình, để chat dài không bị nặng.
   function luotGanManHinh() {
@@ -381,26 +381,42 @@
 
   // ---- chế độ nhẹ: chỉ để hiện các lượt cuối; lượt cũ vẫn nguyên trong chat, chỉ không hiện ra
   let kyUcBan = false;   // extension Ký ức đang mở hoặc đang chạy: tạm tắt chế độ nhẹ để nó đọc được cả chat
-  let hienThem = 0, nutLuotCu = null;
+  // ---- gỡ lượt cũ khỏi trang: chỉ trên máy này, lịch sử chat thật vẫn nguyên; tải lại trang là thấy lại hết
+  const KHOA_DAY_DU = 'dp-day-du', KHOA_MO_KU = 'dp-mo-ky-uc';
+  let dayDu = false, soDaGo = 0, duongGo = location.pathname, nutLuotCu = null, daBaoKU = false;
+  const daGo = new Set();   // mã các lượt đã gỡ trong lần mở trang này
+  try { if (sessionStorage.getItem(KHOA_DAY_DU) === location.pathname) dayDu = true; sessionStorage.removeItem(KHOA_DAY_DU); } catch (e) {}
+  function taiLaiDayDu(moKyUc) {
+    try { sessionStorage.setItem(KHOA_DAY_DU, location.pathname); if (moKyUc) sessionStorage.setItem(KHOA_MO_KU, location.pathname); } catch (e) {}
+    location.reload();
+  }
   function capNhatLuotCu() {
-    const all = Array.from(document.querySelectorAll('ms-chat-turn'));
-    const giu = (cfg.anCu && !kyUcBan) ? cfg.giuLuot + hienThem : Infinity;
-    const an = Math.max(0, all.length - giu);
-    all.forEach((t, i) => {
-      if (i < an) { if (!t.hasAttribute('data-dp-cu')) t.setAttribute('data-dp-cu', ''); }
-      else if (t.hasAttribute('data-dp-cu')) t.removeAttribute('data-dp-cu');
-    });
-    if (an > 0) {
-      if (!nutLuotCu) {
-        nutLuotCu = document.createElement('button');
-        nutLuotCu.type = 'button';
-        nutLuotCu.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:70px;z-index:2147482985;padding:4px 12px;border-radius:14px;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.8);color:#fff;font:12px/1.4 system-ui,sans-serif;cursor:pointer;opacity:.8;';
-        nutLuotCu.addEventListener('click', () => { hienThem += cfg.giuLuot; capNhatLuotCu(); });
-        document.body.appendChild(nutLuotCu);
-      }
-      nutLuotCu.textContent = 'Đang ẩn ' + an + ' lượt cũ · bấm để hiện thêm';
-      nutLuotCu.style.display = '';
-    } else if (nutLuotCu) nutLuotCu.style.display = 'none';
+    if (location.pathname !== duongGo) { duongGo = location.pathname; soDaGo = 0; daGo.clear(); dayDu = false; daBaoKU = false; }
+    if (cfg.anCu && !kyUcBan && !dayDu) {
+      const all = Array.from(document.querySelectorAll('ms-chat-turn'));
+      const thua = all.length - cfg.giuLuot;
+      for (let i = 0; i < thua; i++) { const t = all[i]; if (t.id) daGo.add(t.id); t.remove(); soDaGo++; }
+      if (thua > 0) dsLuotNho = null;
+    }
+    veNutLuotCu();
+  }
+  // Dòng báo chỉ hiện khi đã vuốt tới lượt đầu tiên còn lại trên trang.
+  function veNutLuotCu() {
+    if (!soDaGo) { if (nutLuotCu) nutLuotCu.style.display = 'none'; return; }
+    if (!nutLuotCu) {
+      nutLuotCu = document.createElement('button');
+      nutLuotCu.type = 'button';
+      nutLuotCu.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:70px;z-index:2147482985;padding:4px 12px;border-radius:14px;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.8);color:#fff;font:12px/1.4 system-ui,sans-serif;cursor:pointer;opacity:.8;';
+      nutLuotCu.addEventListener('click', () => taiLaiDayDu(false));
+      document.body.appendChild(nutLuotCu);
+    }
+    const chu = 'Đã gỡ ' + soDaGo + ' lượt cũ khỏi trang · bấm để tải lại đầy đủ';
+    if (nutLuotCu.textContent !== chu) nutLuotCu.textContent = chu;
+    let hien = false;
+    const dau = document.querySelector('ms-chat-turn');
+    if (dau) { const r = dau.getBoundingClientRect(); hien = r.height > 0 && r.top > -80 && r.top < (window.innerHeight || 800) * 0.7; }
+    const kieu = hien ? '' : 'none';
+    if (nutLuotCu.style.display !== kieu) nutLuotCu.style.display = kieu;
   }
 
   // ---- ẩn dòng số gieo trong tin của người chơi (GM vẫn nhận đủ, chỉ không hiện ra)
@@ -461,7 +477,7 @@
 
   let hen = 0;
   const henQuet = () => { clearTimeout(hen); hen = setTimeout(() => { try { capNhatLuotCu(); } catch (e) {} try { quet(); } catch (e) {} try { capNhatBanCu(); } catch (e) {} try { capNhatTen(luotGanManHinh()); } catch (e) {} try { capNhatNutLuot(); capNhatKyUc(); } catch (e) {} try { datViTriKhung(); } catch (e) {} try { capNhatNV(); } catch (e) {} }, 300); };
-  new MutationObserver(henQuet).observe(document.body, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(() => { dsLuotNho = null; henQuet(); }).observe(document.body, { childList: true, subtree: true, characterData: true });
   document.addEventListener('scroll', henQuet, { capture: true, passive: true });
   window.addEventListener('resize', henQuet, { passive: true });
   henQuet();
@@ -651,7 +667,7 @@
     }
   }
   let choVe = false;
-  const capNhatNhanh = () => { if (choVe) return; choVe = true; requestAnimationFrame(() => { choVe = false; try { capNhatNutLuot(); } catch (e) {} }); };
+  const capNhatNhanh = () => { if (choVe) return; choVe = true; requestAnimationFrame(() => { choVe = false; try { capNhatNutLuot(); } catch (e) {} try { veNutLuotCu(); } catch (e) {} }); };
   document.addEventListener('scroll', capNhatNhanh, { capture: true, passive: true });
   window.addEventListener('resize', capNhatNhanh, { passive: true });
 
@@ -672,6 +688,7 @@
   }
   function capNhatKyUc() {
     datKyUcBan(kyUcDangMo());
+    if (kyUcBan && soDaGo && !daBaoKU) { daBaoKU = true; baoNhanh('Trang đang gỡ ' + soDaGo + ' lượt cũ nên Ký ức không đọc được chúng. Đóng Ký ức, bấm 🧠 trên cột nút để tải lại đầy đủ rồi mở.'); }
     if (!nutKyUc) return;
     const goc = nutKyUcGoc();
     if (!goc) { nutKyUc.style.display = 'none'; return; }
@@ -727,8 +744,8 @@
     o('Giữ bản cũ khi gen lại', 'banCu', 'bancu');
     o('Nút nhiệm vụ 📋', 'nv', 'nv', () => { if (nutNV) nutNV.style.display = cfg.nv ? '' : 'none'; if (!cfg.nv) dongKhungNV(); });
     o('Nhẹ máy: bỏ vẽ lượt ngoài màn hình', 'nhe', 'nhe');
-    o('Chỉ hiện các lượt cuối', 'anCu', 'ancu', () => { hienThem = 0; });
-    thanh('Số lượt giữ lại', 20, 200, 10, cfg.giuLuot, v => { cfg.giuLuot = v; ghi('giuluot', v); hienThem = 0; henQuet(); });
+    o('Gỡ lượt cũ khỏi trang', 'anCu', 'ancu', () => { if (!cfg.anCu && soDaGo) baoNhanh('Tải lại trang để thấy lại các lượt đã gỡ.'); });
+    thanh('Số lượt giữ lại', 20, 200, 10, cfg.giuLuot, v => { cfg.giuLuot = v; ghi('giuluot', v); henQuet(); });
     document.body.appendChild(bang);
   }
   function dungKhung() {
@@ -737,7 +754,10 @@
     khung.style.cssText = 'position:fixed;left:4px;top:62px;z-index:2147482990;display:flex;flex-direction:column;gap:4px;';
     nutNV = taoNut('📋', 'Nhiệm vụ đang mở', moKhungNV);
     nutNV.style.display = cfg.nv ? '' : 'none';
-    nutKyUc = taoNut('🧠', 'Ký ức chuyển chat', () => { const goc = nutKyUcGoc(); if (goc) { datKyUcBan(true); goc.click(); } }); // mở Ký ức thì hiện lại đủ chat ngay
+    nutKyUc = taoNut('🧠', 'Ký ức chuyển chat', () => {
+      if (soDaGo && !kyUcDangMo()) { taiLaiDayDu(true); return; }   // Ký ức cần đọc cả chat: tải lại đầy đủ rồi tự mở
+      const goc = nutKyUcGoc(); if (goc) { datKyUcBan(true); goc.click(); }
+    });
     nutKyUc.style.display = 'none';
     taoNut('⚙', 'Cài đặt hiển thị: màu chữ, độ nhạt, bật/tắt từng phần', moBang);
     if (tts) {
@@ -755,7 +775,18 @@
     capNhatNhanh();
   }
   apDungNutDoc();
-  setInterval(() => { try { capNhatKyUc(); } catch (e) {} }, 2000); // trạng thái Ký ức nằm trong vùng riêng của nó, phải hỏi định kỳ
+  setInterval(() => { try { capNhatKyUc(); } catch (e) {} }, 2000);
+  try {
+    if (sessionStorage.getItem(KHOA_MO_KU) === location.pathname) {
+      sessionStorage.removeItem(KHOA_MO_KU);
+      let truoc = -1, lan = 0;
+      const cho = setInterval(() => {
+        const n = document.querySelectorAll('ms-chat-turn').length, goc = nutKyUcGoc();
+        if ((goc && n > 0 && n === truoc) || ++lan > 40) { clearInterval(cho); if (goc && !kyUcDangMo()) { datKyUcBan(true); goc.click(); } }
+        truoc = n;
+      }, 1500);
+    }
+  } catch (e) {} // trạng thái Ký ức nằm trong vùng riêng của nó, phải hỏi định kỳ
   if (tts && tts.addEventListener) tts.addEventListener('voiceschanged', () => {});
   window.addEventListener('beforeunload', () => { try { tts && tts.cancel(); } catch (e) {} });
 
@@ -809,7 +840,7 @@
     const i = tatCa.indexOf(turn);
     const truoc = i > 0 ? chuCuaLuot(tatCa[i - 1]) : '';
     if (!truoc) return null;                      // tin của người chơi ngay trước chưa nạp chữ: chưa định danh được
-    k = bam(truoc.slice(0, 300)) + '#' + i;
+    k = bam(truoc.slice(0, 300)) + '#' + (i + soDaGo);
     khoaCuaLuot.set(turn, k);
     return k;
   }
@@ -906,7 +937,7 @@
     const r = [];
     let moi = false;
     for (const g of gan) {
-      const thuTu = tatCa.indexOf(g);
+      const thuTu = tatCa.indexOf(g) + soDaGo;
       for (const ds of khoiCuaLuot(g, '[data-dp-an],[data-dp-kem]').values()) {
         const text = ds.map(n => n.nodeValue || '').join('');
         if (text.trim().length < 2 || laChuHan(text) || text.trim().startsWith('[☯')) continue;
@@ -1004,7 +1035,7 @@
     return ra;
   }
   function lamMoiThuTuNV(tatCa) {
-    for (const k in khoNV.sk) { const el = document.getElementById(k); const i = el ? tatCa.indexOf(el) : -1; if (i >= 0) khoNV.sk[k].i = i; }
+    for (const k in khoNV.sk) { const el = document.getElementById(k); const i = el ? tatCa.indexOf(el) : -1; if (i >= 0) khoNV.sk[k].i = i + soDaGo; }
   }
   function capNhatNV() {
     if (!cfg.nv) return;
@@ -1018,7 +1049,7 @@
       const chu = chuCoDong(t), h = bam(chu), cu = daDocNV.get(t);
       if (cu && cu.h === h && cu.d === doiNV) continue;
       daDocNV.set(t, { h, d: doiNV });
-      const i = tatCa.indexOf(t), kq = docNhiemVu(chu);
+      const i = tatCa.indexOf(t) + soDaGo, kq = docNhiemVu(chu);
       if (kq.giao.length || kq.dong.length) {
         // lượt gen lại: mã cũ ở cùng chỗ đã biến mất thì bỏ ghi chép của nó
         for (const k of Object.keys(khoNV.sk)) if (k !== id && khoNV.sk[k].i === i && !document.getElementById(k)) delete khoNV.sk[k];
@@ -1028,7 +1059,7 @@
     }
     // ghi chép của lượt đã biến khỏi chat (lượt Thinking đã dọn, lượt đã xoá) thì bỏ; chờ trang nạp xong chat mới đã
     const ids = Object.keys(khoNV.sk), con = ids.filter(k => document.getElementById(k));
-    if (tatCa.length && (con.length || Date.now() - lucNapNV > 8000)) for (const k of ids) if (!con.includes(k)) { delete khoNV.sk[k]; doi = true; }
+    if (tatCa.length && (con.length || Date.now() - lucNapNV > 8000)) for (const k of ids) if (!con.includes(k) && !daGo.has(k)) { delete khoNV.sk[k]; doi = true; }
     if (doi) { lamMoiThuTuNV(tatCa); luuKhoNV(); if (khungNV) { dongKhungNV(); moKhungNV(); } }
     veNutNV();
   }
@@ -1044,8 +1075,7 @@
   function dongKhungNV() { if (khungNV) { khungNV.remove(); khungNV = null; } }
   function veLuotNV(id) {
     const el = id && document.getElementById(id);
-    if (!el) { baoNhanh('Lượt giao nhiệm vụ này không còn trong chat.'); return; }
-    if (el.hasAttribute('data-dp-cu')) { hienThem = 100000; capNhatLuotCu(); }
+    if (!el) { baoNhanh(daGo.has(id) ? 'Lượt này đã được gỡ khỏi trang. Vuốt lên đầu chat, bấm dòng "Đã gỡ…" để tải lại đầy đủ.' : 'Lượt giao nhiệm vụ này không còn trong chat.'); return; }
     dongKhungNV();
     try { el.scrollIntoView({ block: 'start' }); } catch (e) {}
   }
