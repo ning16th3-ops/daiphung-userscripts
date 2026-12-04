@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.2
+// @version      1.7.3
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -230,7 +230,7 @@
     for (const [id, o] of Object.entries(sk || {}).sort((a, b) => a[1].i - b[1].i)) {
       for (const c of o.dong || []) {
         const k = chuanNV(c.m), mo = ds.filter(x => x.tt === 'mo');
-        const trung = mo.find(x => x.k === k) || mo.find(x => k && (x.k.includes(k) || k.includes(x.k))) || (mo.length === 1 ? mo[0] : null);
+        const trung = mo.find(x => x.k === k) || mo.find(x => k && (x.k.includes(k) || k.includes(x.k))) || mo[mo.length - 1];   // mỗi lúc chỉ có một việc: không khớp chữ thì là việc mới nhất
         if (trung) trung.tt = c.k;
       }
       for (const b of o.giao || []) {
@@ -243,10 +243,12 @@
     }
     return ds.filter(x => !(bo && bo[x.k]));
   }
+  // Chỉ giữ việc mới nhất: còn mở thì là việc hiện tại, đã khép thì không có việc nào.
+  function viecHienTai(ds) { const cuoi = ds[ds.length - 1]; return cuoi && cuoi.tt === 'mo' ? cuoi : null; }
   const gapNV = ms => /giờ|phút|đang/iu.test((ms || '').normalize('NFC'));
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { timDoan, timDuoi, tron, trongDoan, laChuHan, laDauSo, nenKemGieo, coTuRaDon, coPhanDinh, dongGieo, chiaDoan, timTen, cauChua, taoSoTen, ghiTen, tenNenTra, ghiNhanBan, bam, chuanNV, docNhiemVu, tinhNhiemVu, gapNV };
+    module.exports = { timDoan, timDuoi, tron, trongDoan, laChuHan, laDauSo, nenKemGieo, coTuRaDon, coPhanDinh, dongGieo, chiaDoan, timTen, cauChua, taoSoTen, ghiTen, tenNenTra, ghiNhanBan, bam, chuanNV, docNhiemVu, tinhNhiemVu, viecHienTai, gapNV };
     return;
   }
 
@@ -319,11 +321,13 @@
     try { datCss(css.join('\n')); } catch (e) {}
   }
 
-  const BO_QUA = 'pre,code,textarea,input,button,mat-icon,.mat-icon,ms-thought-chunk,[data-thought],.thoughts-container,ms-prompt-box,[contenteditable="true"]';
+  const BO_QUA = 'pre,code,textarea,input,button,mat-icon,.mat-icon,ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps,.thought-activity-host,ms-prompt-box,[contenteditable="true"]';
   const KHOI = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,td,th,dd,dt';
 
   const laModel = turn => !turn.querySelector('.chat-turn-container.user,[data-turn-role="User"],[data-turn-role="user"]');
-  const cacLuot = () => Array.from(document.querySelectorAll('ms-chat-turn')).filter(laModel);
+  // Lượt Thinking kiểu mới là một lượt riêng: không tô, không đọc, không ghi tên, không ghi nhiệm vụ từ nó.
+  const laLuotNghi = turn => !!(turn.matches('.thought-activity-host') || turn.querySelector('ms-agent-activity-steps,.thought-activity-host'));
+  const cacLuot = () => Array.from(document.querySelectorAll('ms-chat-turn')).filter(t => laModel(t) && !laLuotNghi(t));
 
   // Chỉ xử lý các lượt đang ở gần màn hình, để chat dài không bị nặng.
   function luotGanManHinh() {
@@ -778,7 +782,7 @@
     };
     return di(goc, false).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
   }
-  const VUNG_NGHI = 'ms-thought-chunk,[data-thought],.thoughts-container';
+  const VUNG_NGHI = 'ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps,.thought-activity-host';
   function phanChu(turn) {
     const ds = Array.from(turn.querySelectorAll('ms-prompt-chunk,.text-chunk,ms-text-chunk')).filter(el => !el.closest(VUNG_NGHI) && !el.querySelector(VUNG_NGHI) && !(el.parentElement && el.parentElement.closest('ms-prompt-chunk,.text-chunk,ms-text-chunk')));
     return ds.length ? ds : [turn.querySelector('.chat-turn-container') || turn];
@@ -974,7 +978,7 @@
   }
 
   // ---- nhiệm vụ: ghi lại Bảng GM đã in ở từng lượt, hiện ở nút 📋. Chỉ đọc chữ trên trang.
-  let khoNV = null, khoaNV = '', henLuuNV = 0, doiNV = 0;
+  let khoNV = null, khoaNV = '', henLuuNV = 0, doiNV = 0, lucNapNV = 0;
   const daDocNV = new WeakMap();
   function luuNgayNV() { clearTimeout(henLuuNV); henLuuNV = 0; if (!khoNV) return; const hang = Object.entries(khoNV.sk).sort((a, b) => b[1].i - a[1].i).slice(0, 200); ghi(khoaNV, JSON.stringify({ sk: Object.fromEntries(hang), ms: khoNV.ms, bo: khoNV.bo })); }
   function luuKhoNV() { clearTimeout(henLuuNV); henLuuNV = setTimeout(luuNgayNV, 1500); }
@@ -982,7 +986,7 @@
     const k = 'nv:' + location.pathname;          // mỗi chat một sổ; trang đổi chat không tải lại nên phải xem lại mỗi lần
     if (k === khoaNV && khoNV) return;
     if (henLuuNV) luuNgayNV();
-    khoaNV = k; khoNV = { sk: {}, ms: null, bo: {} }; doiNV++;
+    khoaNV = k; khoNV = { sk: {}, ms: null, bo: {} }; doiNV++; lucNapNV = Date.now();
     try { const luu = JSON.parse(doc(k, 'null')); if (luu && luu.sk) khoNV = { sk: luu.sk, ms: luu.ms || null, bo: luu.bo || {} }; } catch (e) {}
   }
   // Chữ của một lượt, giữ xuống dòng và đọc cả code block (Bảng nằm trong code block).
@@ -1022,17 +1026,20 @@
       } else if (khoNV.sk[id]) { delete khoNV.sk[id]; doi = true; }
       if (t === cuoi && kq.ms && khoNV.ms !== kq.ms) { khoNV.ms = kq.ms; doi = true; }
     }
+    // ghi chép của lượt đã biến khỏi chat (lượt Thinking đã dọn, lượt đã xoá) thì bỏ; chờ trang nạp xong chat mới đã
+    const ids = Object.keys(khoNV.sk), con = ids.filter(k => document.getElementById(k));
+    if (tatCa.length && (con.length || Date.now() - lucNapNV > 8000)) for (const k of ids) if (!con.includes(k)) { delete khoNV.sk[k]; doi = true; }
     if (doi) { lamMoiThuTuNV(tatCa); luuKhoNV(); if (khungNV) { dongKhungNV(); moKhungNV(); } }
     veNutNV();
   }
   function veNutNV() {
     if (!nutNV || !khoNV) return;
-    const mo = tinhNhiemVu(khoNV.sk, khoNV.bo).filter(x => x.tt === 'mo');
+    const v = viecHienTai(tinhNhiemVu(khoNV.sk, khoNV.bo)), mo = v ? [v] : [];
     const gap = mo.length > 0 && gapNV(khoNV.ms);
     nutNV.style.opacity = mo.length ? '.9' : '.4';
     nutNV.style.borderColor = gap ? '#ffb74d' : 'rgba(128,128,128,.5)';
     nutNV.style.boxShadow = gap ? '0 0 0 2px rgba(255,183,77,.65)' : 'none';
-    nutNV.title = mo.length ? 'Nhiệm vụ đang mở: ' + mo.map(x => x.m).join(' · ') : 'Chưa có nhiệm vụ đang mở';
+    nutNV.title = mo.length ? 'Nhiệm vụ: ' + mo[0].m : 'Chưa có nhiệm vụ đang mở';
   }
   function dongKhungNV() { if (khungNV) { khungNV.remove(); khungNV = null; } }
   function veLuotNV(id) {
@@ -1048,12 +1055,12 @@
     napKhoNV();
     lamMoiThuTuNV(Array.from(document.querySelectorAll('ms-chat-turn')));
     const ds = tinhNhiemVu(khoNV.sk, khoNV.bo);
-    const mo = ds.filter(x => x.tt === 'mo'), khep = ds.filter(x => x.tt !== 'mo').slice(-3).reverse();
+    const v = viecHienTai(ds), mo = v ? [v] : [], khep = ds.filter(x => x.tt !== 'mo').slice(-1);
     khungNV = document.createElement('div');
     khungNV.style.cssText = 'position:fixed;' + viTriDuoiThanh() + 'z-index:2147483000;width:min(340px,calc(100vw - 48px));max-height:60vh;overflow:auto;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:rgba(28,28,30,.97);color:#fff;font:13px/1.5 system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.5);';
     const dong = (chu, kieu, cha) => { const d = document.createElement('div'); d.textContent = chu; if (kieu) d.style.cssText = kieu; (cha || khungNV).appendChild(d); return d; };
-    dong('📋 Nhiệm vụ đang mở', 'font-weight:600;margin-bottom:6px;');
-    if (!mo.length) dong('Chưa ghi được nhiệm vụ nào đang mở. Nếu GM đã giao từ trước, gõ /nv để GM in lại Bảng.', 'opacity:.75;');
+    dong('📋 Nhiệm vụ', 'font-weight:600;margin-bottom:6px;');
+    if (!mo.length) dong('Chưa có nhiệm vụ đang mở. Nếu GM đã giao từ trước, gõ /nv để GM in lại Bảng.', 'opacity:.75;');
     for (const x of mo) {
       const o = document.createElement('div');
       o.style.cssText = 'position:relative;margin:0 0 8px;padding:8px 30px 8px 10px;border-radius:8px;background:rgba(255,255,255,.07);cursor:pointer;';
@@ -1068,7 +1075,7 @@
       khungNV.appendChild(o);
     }
     if (khoNV.ms) dong('Dòng trạng thái mới nhất: 📋 ' + khoNV.ms, 'opacity:.8;margin-top:2px;');
-    if (khep.length) { dong('Vừa khép:', 'opacity:.6;margin-top:8px;'); for (const x of khep) dong(({ xong: '✅', hong: '❌', huy: '⛔' })[x.tt] + ' ' + x.m, 'opacity:.7;'); }
+    if (khep.length) { dong('Việc trước:', 'opacity:.6;margin-top:8px;'); for (const x of khep) dong(({ xong: '✅', hong: '❌', huy: '⛔' })[x.tt] + ' ' + x.m, 'opacity:.7;'); }
     document.body.appendChild(khungNV);
   }
 
