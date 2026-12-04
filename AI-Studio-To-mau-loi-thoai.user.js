@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.4
+// @version      1.7.5
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -265,7 +265,7 @@
     doc: doc('doc', true),       // nút đọc thành tiếng
     nhe: doc('nhe', true),       // bỏ vẽ các lượt ngoài màn hình
     anCu: doc('ancu', false),    // gỡ lượt cũ khỏi trang, giữ các lượt cuối
-    giuLuot: Math.min(400, Math.max(20, Number(doc('giuluot', 60)) || 60)),
+    giuLuot: Math.min(1000, Math.max(10, Math.round(Number(doc('giuluot', 60)) || 60))),
     ten: doc('ten', true),       // chạm tên để xem lại
     banCu: doc('bancu', true),   // giữ bản cũ khi gen lại
     nv: doc('nv', true),         // nút nhiệm vụ
@@ -745,7 +745,10 @@
     o('Nút nhiệm vụ 📋', 'nv', 'nv', () => { if (nutNV) nutNV.style.display = cfg.nv ? '' : 'none'; if (!cfg.nv) dongKhungNV(); });
     o('Nhẹ máy: bỏ vẽ lượt ngoài màn hình', 'nhe', 'nhe');
     o('Gỡ lượt cũ khỏi trang', 'anCu', 'ancu', () => { if (!cfg.anCu && soDaGo) baoNhanh('Tải lại trang để thấy lại các lượt đã gỡ.'); });
-    thanh('Số lượt giữ lại', 20, 200, 10, cfg.giuLuot, v => { cfg.giuLuot = v; ghi('giuluot', v); henQuet(); });
+    { const h = dongCaiDat('Số lượt giữ lại'); const so = document.createElement('input'); so.type = 'number'; so.min = 10; so.max = 1000; so.step = 1; so.value = cfg.giuLuot; so.inputMode = 'numeric';
+      so.style.cssText = 'width:70px;padding:2px 4px;border-radius:4px;border:1px solid rgba(128,128,128,.6);background:#222;color:#fff;font-size:13px;';
+      so.addEventListener('change', () => { const v = Math.min(1000, Math.max(10, Math.round(Number(so.value)) || cfg.giuLuot)); so.value = v; cfg.giuLuot = v; ghi('giuluot', v); henQuet(); });   // chỉ áp khi gõ xong (Enter hoặc chạm ra ngoài), để lúc đang gõ dở không gỡ nhầm
+      h.appendChild(so); }
     document.body.appendChild(bang);
   }
   function dungKhung() {
