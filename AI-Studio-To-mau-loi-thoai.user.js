@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.0
+// @version      1.7.1
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -390,7 +390,7 @@
       if (!nutLuotCu) {
         nutLuotCu = document.createElement('button');
         nutLuotCu.type = 'button';
-        nutLuotCu.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:106px;z-index:2147482985;padding:4px 12px;border-radius:14px;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.8);color:#fff;font:12px/1.4 system-ui,sans-serif;cursor:pointer;opacity:.8;';
+        nutLuotCu.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:70px;z-index:2147482985;padding:4px 12px;border-radius:14px;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.8);color:#fff;font:12px/1.4 system-ui,sans-serif;cursor:pointer;opacity:.8;';
         nutLuotCu.addEventListener('click', () => { hienThem += cfg.giuLuot; capNhatLuotCu(); });
         document.body.appendChild(nutLuotCu);
       }
@@ -677,7 +677,7 @@
 
   // ---- nút nổi: ⚙ cài đặt, 🔊 đọc, ⏹ dừng; và bảng cài đặt để tự đổi màu
   let bang = null;
-  const KIEU_NUT = 'width:36px;height:36px;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.75);color:#fff;font-size:16px;line-height:1;cursor:pointer;opacity:.8;';
+  const KIEU_NUT = 'width:28px;height:28px;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.5);background:rgba(40,40,40,.75);color:#fff;font-size:13px;line-height:1;cursor:pointer;opacity:.8;';
   function taoNut(chu, tieuDe, ham) {
     const b = document.createElement('button');
     b.type = 'button'; b.textContent = chu; b.title = tieuDe;
@@ -726,7 +726,7 @@
   function dungKhung() {
     if (khung) return;
     khung = document.createElement('div');
-    khung.style.cssText = 'position:fixed;left:10px;top:62px;z-index:2147482990;display:flex;flex-direction:row;gap:6px;';
+    khung.style.cssText = 'position:fixed;left:4px;top:62px;z-index:2147482990;display:flex;flex-direction:column;gap:4px;';
     nutNV = taoNut('📋', 'Nhiệm vụ đang mở', moKhungNV);
     nutNV.style.display = cfg.nv ? '' : 'none';
     nutKyUc = taoNut('🧠', 'Ký ức chuyển chat', () => { const goc = nutKyUcGoc(); if (goc) { datKyUcBan(true); goc.click(); } }); // mở Ký ức thì hiện lại đủ chat ngay
@@ -951,21 +951,21 @@
     if (soTen.muc[ten]) moKhungTen(ten);
   });
 
-  // ---- thanh nút nằm góc trên bên trái của vùng chat (dưới thanh tiêu đề của trang)
+  // ---- cột nút nằm góc trên bên trái của vùng chat (dưới thanh tiêu đề của trang)
   function datViTriKhung() {
     if (!khung) return;
-    let left = 10, top = 62;
+    let left = 4, top = 62;
     try {
       const v = document.querySelector('.chat-view-container');
       const r = v && v.getBoundingClientRect();
-      if (r && r.width > 0) { left = Math.max(8, Math.round(r.left) + 8); top = Math.max(8, Math.round(r.top) + 6); }
+      if (r && r.width > 0) { left = Math.max(2, Math.round(r.left) + 4); top = Math.max(8, Math.round(r.top) + 6); }
     } catch (e) {}
     if (khung.style.left !== left + 'px') khung.style.left = left + 'px';
     if (khung.style.top !== top + 'px') khung.style.top = top + 'px';
   }
-  function viTriDuoiThanh() {
-    let left = 10, top = 104;
-    try { const r = khung.getBoundingClientRect(); if (r.width > 0) { left = Math.max(8, Math.round(r.left)); top = Math.round(r.bottom) + 6; } } catch (e) {}
+  function viTriDuoiThanh() {   // bảng và ô mở ngay bên phải cột nút
+    let left = 38, top = 62;
+    try { const r = khung.getBoundingClientRect(); if (r.width > 0) { left = Math.round(r.right) + 6; top = Math.max(8, Math.round(r.top)); } } catch (e) {}
     return 'left:' + left + 'px;top:' + top + 'px;';
   }
 
@@ -1046,7 +1046,7 @@
     const ds = tinhNhiemVu(khoNV.sk, khoNV.bo);
     const mo = ds.filter(x => x.tt === 'mo'), khep = ds.filter(x => x.tt !== 'mo').slice(-3).reverse();
     khungNV = document.createElement('div');
-    khungNV.style.cssText = 'position:fixed;' + viTriDuoiThanh() + 'z-index:2147483000;width:min(340px,calc(100vw - 20px));max-height:60vh;overflow:auto;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:rgba(28,28,30,.97);color:#fff;font:13px/1.5 system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.5);';
+    khungNV.style.cssText = 'position:fixed;' + viTriDuoiThanh() + 'z-index:2147483000;width:min(340px,calc(100vw - 48px));max-height:60vh;overflow:auto;box-sizing:border-box;padding:10px 12px;border-radius:10px;background:rgba(28,28,30,.97);color:#fff;font:13px/1.5 system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.5);';
     const dong = (chu, kieu, cha) => { const d = document.createElement('div'); d.textContent = chu; if (kieu) d.style.cssText = kieu; (cha || khungNV).appendChild(d); return d; };
     dong('📋 Nhiệm vụ đang mở', 'font-weight:600;margin-bottom:6px;');
     if (!mo.length) dong('Chưa ghi được nhiệm vụ nào đang mở. Nếu GM đã giao từ trước, gõ /nv để GM in lại Bảng.', 'opacity:.75;');
