@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.6
+// @version      1.7.7
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -729,9 +729,12 @@
     macDinh.addEventListener('click', () => { cfg.mauRieng = ''; ghi('mau', ''); oMau.value = mauHienTai(); henQuet(); });
     bang.appendChild(macDinh);
 
-    const thanh = (chu, min, max, step, giaTri, khiDoi) => { const h = dongCaiDat(chu); const r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = giaTri; r.style.cssText = 'width:110px;'; r.addEventListener('input', () => khiDoi(Number(r.value))); h.appendChild(r); };
-    thanh('Nửa sau từ: nhạt ↔ rõ', 0.3, 0.9, 0.02, cfg.nhat, v => { cfg.nhat = v; ghi('nhat', v); henQuet(); });
-    thanh('Tốc độ đọc', 0.5, 2, 0.05, cfg.tocDo, v => { cfg.tocDo = v; ghi('tocdo', v); });
+    const oSo = (chu, min, max, step, giaTri, khiDoi) => { const h = dongCaiDat(chu); const so = document.createElement('input'); so.type = 'number'; so.min = min; so.max = max; so.step = step; so.value = giaTri; so.inputMode = 'decimal';
+      so.style.cssText = 'width:70px;padding:2px 4px;border-radius:4px;border:1px solid rgba(128,128,128,.6);background:#222;color:#fff;font-size:13px;';
+      so.addEventListener('change', () => { const n = Number(String(so.value).replace(',', '.')); const v = Number.isFinite(n) && so.value !== '' ? Math.round(Math.min(max, Math.max(min, n)) * 100) / 100 : giaTri; so.value = v; giaTri = v; khiDoi(v); });
+      h.appendChild(so); };
+    oSo('Nửa sau từ: nhạt (0.3) – rõ (0.9)', 0.3, 0.9, 0.02, cfg.nhat, v => { cfg.nhat = v; ghi('nhat', v); henQuet(); });
+    oSo('Tốc độ đọc (0.5 – 2)', 0.5, 2, 0.05, cfg.tocDo, v => { cfg.tocDo = v; ghi('tocdo', v); });
 
     const o = (chu, khoa, luu, sau) => { const h = dongCaiDat(chu); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!cfg[khoa]; c.addEventListener('change', () => { cfg[khoa] = c.checked; ghi(luu, cfg[khoa]); if (sau) sau(); henQuet(); }); h.appendChild(c); };
     o('Tô màu lời thoại', 'mau', 'bat');
