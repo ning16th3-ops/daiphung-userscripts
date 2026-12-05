@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Đại Phụng · Ký ức chuyển chat
 // @namespace    local.daiphung.memory
-// @version      1.0.7
+// @version      1.0.8
 // @description  Bản cho ván Đại Phụng Đả Canh Nhân, làm lại từ Thương Minh · Ký ức 3.10.3; khớp prompt GM từ v87. Chuyển chat 2.2 (SAVE BLOCK + hồ sơ, KHÔI PHỤC TIẾN TRÌNH): ngày D, Bảng Nhiệm vụ, /xet, gói canon và phụ lục. Tự nén hồ sơ NPC vắng mặt lâu. Giữ màn hình sáng khi chuẩn bị chuyển chat. GM SECRET chỉ tiếng Trung. Không gọi API riêng.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
@@ -643,6 +643,13 @@ const AUTHOR_COMMANDS = {"load":"[LỆNH HỆ THỐNG: KHÔI PHỤC TIẾN TRÌN
     return records.filter(t=>t.role==='model').flatMap(t=>core.outputCandidates(t.text,t.codes||[]).map(text=>({text,turnIndex:t.index})));
   }
   let warming = false;
+  // Lượt model ngay sau một lệnh của Ký ức (/save hoặc [TM-MEMORY-COMMAND]) mà không có chữ: câu trả lời bị hỏng
+  // (hết lượt, lỗi mạng, đổi model giữa chừng). Không có lời truyện nào trong đó nên bỏ qua được.
+  function traLoiLenhTrong(records,i,record) {
+    if(record.role!=='model')return false;
+    for(let j=i-1;j>=0;j--){const r=records[j];if(r.role==='user')return /^\[TM-MEMORY-COMMAND\s|^\/save(?:\s|$)/u.test(core.normalize(historyReader.read(r.element,j).text));if(r.role==='model'&&historyReader.read(r.element,j).text)return false;}
+    return false;
+  }
   async function warmTurns(options = {}) {
     if(warming)throw Error('Đang đọc lại lịch sử. Đợi một chút.');
     warming=true;
@@ -655,7 +662,10 @@ const AUTHOR_COMMANDS = {"load":"[LỆNH HỆ THỐNG: KHÔI PHỤC TIẾN TRÌN
         let record=historyReader.read(records[i].element,i);
         if(!options.all&&!record.element.getBoundingClientRect().height)continue;
         options.onProgress?.(i+1,records.length);
-        if(!record.text)record=await historyReader.reveal(record,options.all?{check:guard,sleep,interval:40,need:1}:{check:guard,sleep});
+        if(!record.text) {
+          try{record=await historyReader.reveal(record,options.all?{check:guard,sleep,interval:40,need:1}:{check:guard,sleep});}
+          catch(error){if(!traLoiLenhTrong(records,i,record))throw error;}   // câu trả lời trống của lệnh Ký ức: bỏ qua, bước đó sẽ được gửi lại
+        }
         if(options.all&&!['user','model'].includes(record.role))throw Error('Chưa nhận được vai trò lượt '+(i+1)+'. Dừng để không lưu từ nguồn chưa rõ.');
         if(i%20===0){await sleep(0);guard();}
       }
@@ -906,9 +916,9 @@ const AUTHOR_COMMANDS = {"load":"[LỆNH HỆ THỐNG: KHÔI PHỤC TIẾN TRÌN
     if (sent) {
       const output = blocks(records.filter(t => t.index > sent.i)).filter(b => stageValid(job, kind, b.text)).at(-1);
       if (output) { acceptStage(job, kind, output); return true; }
+      // Mọi nơi gọi đều đã kiểm AI không còn đang trả lời. Câu trả lời trống, cụt hoặc sai cấu trúc: bỏ bước chờ để gửi lại.
       const model = records.some(t => t.index > sent.i && t.role === 'model' && core.normalize(t.text));
-      if (!model) throw new Error('Lệnh đã gửi nhưng chưa thấy kết quả. Đợi xong rồi bấm Gom kết quả; không tự gửi lại.');
-      // A new explicit click may retry a completed but invalid/truncated response.
+      if (!model) tell('GM chưa trả lời lệnh trước (lượt trống). Gửi lại bước này.');
       job.pending = null; persist(); return false;
     }
     if (job.pending.submitted) throw new Error('Chưa tìm lại được lượt đã gửi. Mở lại các lượt bị ẩn rồi Gom kết quả; chưa gửi trùng.');
