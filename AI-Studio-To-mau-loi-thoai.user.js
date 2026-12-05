@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.9.1
+// @version      1.9.2
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -731,6 +731,7 @@
         const latentMask = new ort.Tensor('float32', new Float32Array(L).fill(1), [1, 1, L]);
         const tong = new ort.Tensor('float32', Float32Array.of(buoc), [1]);
         for (let b = 0; b < buoc; b++) {
+          if (b) await new Promise(r => setTimeout(r, 0));   // nhường một nhịp cho trang đỡ khựng
           latent = await this.chay(this.ve, { noisy_latent: latent, text_emb: emb, style_ttl: this.ttl, text_mask: textMask, latent_mask: latentMask, current_step: new ort.Tensor('float32', Float32Array.of(b), [1]), total_step: tong });
         }
         const wav = (await this.chay(this.voc, { latent })).data;
@@ -740,6 +741,54 @@
     return { May, chuanHoa, chiaKhuc, maHoa, catDuoi };
   })();
   // ==== KORVA (hết) ====
+  // ---- đổi số, giờ, phần trăm… thành chữ tiếng Việt, bỏ chữ Hán, để giọng Hoàng Nam không đọc kiểu tiếng Anh
+  const VietHoa = (() => {
+    const CS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'];
+    function ba(n, day) {   // 0–999; day = có nhóm đứng trước (đọc đủ "không trăm", "linh")
+      const t = Math.floor(n / 100), c = Math.floor(n / 10) % 10, d = n % 10, o = [];
+      if (t || day) o.push(CS[t], 'trăm');
+      if (c === 0) { if (d && (t || day)) o.push('linh'); }
+      else if (c === 1) o.push('mười');
+      else o.push(CS[c], 'mươi');
+      if (d) o.push(d === 1 && c >= 2 ? 'mốt' : d === 5 && c >= 1 ? 'lăm' : d === 4 && c >= 2 ? 'tư' : CS[d]);
+      return o.join(' ');
+    }
+    function so(s) {   // chuỗi chữ số → chữ
+      s = String(s).replace(/^0+(?=\d)/, '');
+      if (s.length > 15) return s.split('').map(x => CS[+x]).join(' ');
+      let n = Number(s);
+      if (n === 0) return 'không';
+      const DV = ['', 'nghìn', 'triệu', 'tỷ', 'nghìn tỷ'], nhom = [];
+      while (n > 0) { nhom.push(n % 1000); n = Math.floor(n / 1000); }
+      const o = [];
+      for (let i = nhom.length - 1; i >= 0; i--) {
+        if (!nhom[i]) continue;
+        o.push(ba(nhom[i], i < nhom.length - 1));
+        if (DV[i]) o.push(DV[i]);
+      }
+      return o.join(' ');
+    }
+    const thapPhan = (a, b) => so(a) + ' phẩy ' + (b.length <= 2 ? so(b) : b.split('').map(x => CS[+x]).join(' '));
+    function lam(text) {
+      return text
+        .replace(/[\p{Script=Han}　-〿㐀-䶿！-｠]+/gu, ' ')   // chữ Hán và dấu câu Trung
+        .replace(/[(（]\s*[)）]/g, ' ')
+        .replace(/\b(\d{1,2}):(\d{2})\b/g, (m, h, p) => so(h) + ' giờ' + (+p ? ' ' + so(p) : ''))
+        .replace(/(ngày\s+)?\bD(\d+)\b/g, (m, g, n) => 'ngày ' + so(n))
+        .replace(/(\d{1,3}(?:\.\d{3})+)(?![.,]?\d)/g, m => m.replace(/\./g, ''))    // 1.000.000
+        .replace(/(\d+)[.,](\d+)\s*%/g, (m, a, b) => thapPhan(a, b) + ' phần trăm')
+        .replace(/(\d+)\s*%/g, (m, a) => so(a) + ' phần trăm')
+        .replace(/(\d+)\s*\/\s*(\d+)/g, (m, a, b) => so(a) + ' trên ' + so(b))
+        .replace(/(\d+),(\d+)/g, (m, a, b) => thapPhan(a, b))
+        .replace(/(\d+)\.(\d+)/g, (m, a, b) => thapPhan(a, b))
+        .replace(/[×x](?=\d)/g, ' ')
+        .replace(/(\d+)\s*-\s*(\d+)/g, (m, a, b) => so(a) + ' đến ' + so(b))
+        .replace(/\d+/g, m => ' ' + so(m) + ' ')
+        .replace(/&/g, ' và ').replace(/\+/g, ' cộng ').replace(/~/g, ' khoảng ')
+        .replace(/[ \t]+/g, ' ').replace(/ ([,.!?;:])/g, '$1').trim();
+    }
+    return { so, lam };
+  })();
 
   // ---- giọng Hoàng Nam (KorvaTTS): tải model một lần về trình duyệt, đọc ngay trên máy, không cần mạng sau đó
   const KV_HF = 'https://huggingface.co/dogenthq/KorvaTTS/resolve/main/';
@@ -827,6 +876,8 @@
       const t0 = performance.now(), w = await may.doc1('Xin chào các bạn.', 8, 1.05);
       const rtf8 = (performance.now() - t0) / 1000 / Math.max(0.3, w.length / may.sr);
       kv.buoc = Math.max(4, Math.min(24, Math.floor(0.6 * 8 / Math.max(rtf8, 1e-3))));   // nhiều bước thì hay hơn nhưng chậm hơn; giữ tốc độ tạo nhanh hơn tốc độ đọc
+      const daHoc = Number(doc('korvabuoc', 0));
+      if (daHoc >= 4 && daHoc <= 24) kv.buoc = Math.min(kv.buoc, daHoc);          // số bước đã tự chỉnh lúc đọc thật ở lần trước
       kv.may = may; kv.trang = 'san'; kv.tienDo = null;
     })().catch(e => { kv.trang = 'hong'; kv.loi = String((e && e.message) || e).slice(0, 160); kv.tienDo = null; throw e; });
     kv.hua.catch(() => {});
@@ -848,6 +899,14 @@
       s.onended = () => ok(); s.start();
     });
   }
+  // Tạo tiếng chậm hơn đọc thì giảm số bước, dư sức thì tăng lại; nhớ cho lần sau.
+  function chinhBuoc(tg, dai) {
+    if (dai < 0.8) return;
+    const rtf = tg / dai;
+    if (rtf <= 0.85 && rtf >= 0.35) return;
+    const moi = Math.max(4, Math.min(24, Math.round(kv.buoc * 0.6 / rtf)));
+    if (moi !== kv.buoc) { kv.buoc = moi; ghi('korvabuoc', moi); }
+  }
   // Trả 'xong' khi đọc hết, 'dung' khi người chơi dừng, false khi lỗi.
   async function docKorva(text) {
     const so = ++phien;
@@ -855,15 +914,25 @@
       ctxAm = ctxAm || new (window.AudioContext || window.webkitAudioContext)();
       if (ctxAm.state === 'suspended') ctxAm.resume();   // gọi ngay lúc bấm thì trình duyệt mới cho phát tiếng
     } catch (e) { kv.loi = 'không phát được âm thanh'; return false; }
-    const may = kv.may, khuc = Korva.chiaKhuc(text, 300), toc = Math.min(2, Math.max(0.5, cfg.tocDo));
+    const may = kv.may, toc = Math.min(2, Math.max(0.5, cfg.tocDo)), khuc = [];
+    Korva.chiaKhuc(VietHoa.lam(text), 300).forEach((k, i) => {
+      if (i === 0 && k.length > 110) { const nho = Korva.chiaKhuc(k, 90); nho.forEach((x, j) => khuc.push({ t: x, nghi: j < nho.length - 1 ? 0.08 : 0.3 })); }   // khúc đầu ngắn để bắt đầu đọc sớm
+      else khuc.push({ t: k, nghi: 0.3 });
+    });
     if (!khuc.length) return 'xong';
+    khuc[khuc.length - 1].nghi = 0;
+    const tao = async k => {
+      const t0 = performance.now(), w = await may.doc1(k.t, kv.buoc, toc);
+      chinhBuoc((performance.now() - t0) / 1000, w.length / may.sr);
+      return w;
+    };
     try {
-      let sau = may.doc1(khuc[0], kv.buoc, toc);
+      let sau = tao(khuc[0]);
       for (let i = 0; i < khuc.length; i++) {
         const mau = await sau;
         if (so !== phien) return 'dung';
-        const dangPhat = phatMau(mau, may.sr, i + 1 < khuc.length ? 0.3 : 0);
-        if (i + 1 < khuc.length) { await new Promise(r => setTimeout(r, 30)); sau = may.doc1(khuc[i + 1], kv.buoc, toc); sau.catch(() => {}); }   // tạo khúc sau trong lúc đọc khúc này
+        const dangPhat = phatMau(mau, may.sr, khuc[i].nghi);
+        if (i + 1 < khuc.length) { await new Promise(r => setTimeout(r, 30)); sau = tao(khuc[i + 1]); sau.catch(() => {}); }   // tạo khúc sau trong lúc đọc khúc này
         await dangPhat;
         if (so !== phien) return 'dung';
       }
