@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.8.0
+// @version      1.8.1
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -13,10 +13,6 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
-// @grant        GM_xmlhttpRequest
-// @connect      generativelanguage.googleapis.com
-// @connect      api.fpt.ai
-// @connect      fpt.ai
 // ==/UserScript==
 
 (() => {
@@ -276,12 +272,7 @@
     mauRieng: doc('mau', ''),
     tocDo: Number(doc('tocdo', 1.1)) || 1.1,
     giong: doc('giong', ''),
-    nangGiong: doc('nanggiong', true),   // đọc lời thoại cao giọng hơn lời dẫn (giọng của máy)
-    khoaGem: doc('khoagem', ''),         // khóa API Gemini lấy ở AI Studio: đọc bằng giọng Gemini
-    giongGem: doc('gionggem', 'Charon'),
-    modelGem: doc('modelgem', 'gemini-3.8-flash-tts'),
-    khoaFpt: doc('khoafpt', ''),         // khóa API FPT.AI: đọc khi Gemini hết lượt
-    giongFpt: doc('giongfpt', 'leminh'),
+    nangGiong: doc('nanggiong', true),   // đọc lời thoại cao giọng hơn lời dẫn
     nhat: Math.min(0.9, Math.max(0.3, Number(doc('nhat', 0.58)) || 0.58)), // nửa sau của từ giữ bao nhiêu phần màu chữ
   };
 
@@ -577,146 +568,25 @@
     g = g || luotDeDoc();
     if (!g) return;
     hang = [];
-    const tho = [];   // nguyên đoạn, gửi cho giọng online
     let tu = !tuKhoi; // có đoạn bắt đầu thì bỏ qua các đoạn đứng trước nó
     for (const [khoi, ds] of khoiCuaLuot(g, '[data-dp-an],[data-dp-kem]')) {
       if (!tu) { if (khoi === tuKhoi || tuKhoi.contains(khoi)) tu = true; else continue; }
       const text = ds.map(n => n.nodeValue || '').join('');
       if (laDauSo(text) || laChuHan(text) || text.trim().startsWith('[☯')) continue;
-      const ds2 = chiaDoan(text);
-      if (ds2.length) { hang.push(...ds2); tho.push(text.replace(/\s+/g, ' ').trim()); }
+      hang.push(...chiaDoan(text));
     }
     viTri = 0;
     if (!hang.length) return;
-    if (tts) tts.cancel();
-    if (coOnline()) {
-      onl = { nguon: null }; dangDoc = true; capNhatNut();
-      docOnline(tho.join('\n')).then(kq => { if (kq === false && onl && dangDoc) { onl = null; viTri = 0; if (tts) docTiep(); else dungDoc(); } });
-      return;
-    }
-    if (!tts) { hang = []; return; }
-    dangDoc = true; docTiep(); capNhatNut();
+    dangDoc = true; tts.cancel(); docTiep(); capNhatNut();
   }
   function bamDoc() {
-    if (!tts && !coOnline() && !onl) return;
-    if (dangDoc) {                                                             // tạm dừng: giữ vị trí
-      if (onl && !onl.nguon) { dungDoc(); return; }                            // còn đang tạo giọng online thì thôi luôn
-      dangDoc = false; if (onl) { try { ctxAm.suspend(); } catch (e) {} } else tts.cancel(); capNhatNut(); return;
-    }
-    if (hang.length && viTri < hang.length) { dangDoc = true; if (onl) { try { ctxAm.resume(); } catch (e) {} } else docTiep(); capNhatNut(); return; } // đọc tiếp
+    if (!tts) return;
+    if (dangDoc) { dangDoc = false; tts.cancel(); capNhatNut(); return; }      // tạm dừng: giữ vị trí
+    if (hang.length && viTri < hang.length) { dangDoc = true; docTiep(); capNhatNut(); return; } // đọc tiếp
     choChon = !choChon; capNhatNut();                                          // chờ người chơi chạm vào một đoạn
     if (choChon) baoNhanh('Chạm vào đoạn muốn nghe. Bấm 👆 lần nữa để thôi.');
   }
-  function dungDoc() {
-    phien++;
-    const o = onl; onl = null;
-    if (o && o.nguon) { try { o.nguon.stop(); } catch (e) {} }
-    if (ctxAm && ctxAm.state === 'suspended') { try { ctxAm.resume(); } catch (e) {} }
-    dangDoc = false; choChon = false; hang = []; viTri = 0; if (tts) tts.cancel(); capNhatNut();
-  }
-
-  // ---- giọng online: Gemini (khóa AI Studio, gói miễn phí ~10 lần/ngày) → FPT.AI (miễn phí 100.000 ký tự/tháng) → giọng của máy
-  const FPT_TRAN = 95000;   // dừng dưới mức miễn phí của FPT
-  const LOI_GEM = 'Đọc nguyên văn đoạn truyện tiếng Việt sau bằng giọng người kể chuyện trầm ấm, tự nhiên; lời thoại trong ngoặc kép đọc có cảm xúc hợp cảnh:';
-  let onl = null, phien = 0, ctxAm = null;
-  const ngayPT = () => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date()); } catch (e) { return new Date().toISOString().slice(0, 10); } };
-  const thangNay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
-  const gemConLuot = () => !!cfg.khoaGem && doc('gemhet', '') !== ngayPT();   // lượt miễn phí của Gemini hồi lại lúc nửa đêm giờ Mỹ (15h giờ VN)
-  function fptDaDung() { const u = doc('fptdung', null); return u && u.thang === thangNay() ? Number(u.so) || 0 : 0; }
-  const fptCon = n => !!cfg.khoaFpt && fptDaDung() + n <= FPT_TRAN;
-  const coOnline = () => gemConLuot() || fptCon(1);
-  function goi(opt) {
-    return new Promise((ok, loi) => {
-      try { GM_xmlhttpRequest({ timeout: 120000, ...opt, onload: ok, onerror: () => loi(new Error('lỗi mạng')), ontimeout: () => loi(new Error('quá giờ')) }); }
-      catch (e) { loi(e); }
-    });
-  }
-  function chiaKhuc(t, toiDa) {
-    const kq = [];
-    while (t.length > toiDa) {
-      let c = -1;
-      for (const d of ['\n', '. ', '! ', '? ', '… ', '; ', ', ', ' ']) { const i = t.lastIndexOf(d, toiDa); if (i > toiDa / 3) { c = i + d.length; break; } }
-      if (c < 0) c = toiDa;
-      kq.push(t.slice(0, c).trim()); t = t.slice(c).trim();
-    }
-    if (t) kq.push(t);
-    return kq;
-  }
-  async function amGemini(text) {
-    const r = await goi({
-      method: 'POST',
-      url: 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(cfg.modelGem || 'gemini-3.8-flash-tts') + ':generateContent',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cfg.khoaGem },
-      data: JSON.stringify({ contents: [{ parts: [{ text: LOI_GEM + '\n\n' + text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: cfg.giongGem || 'Charon' } } } } }),
-    });
-    if (r.status === 429) { ghi('gemhet', ngayPT()); throw new Error('Gemini hết lượt hôm nay'); }
-    let j = null; try { j = JSON.parse(r.responseText); } catch (e) {}
-    if (r.status !== 200) throw new Error('Gemini lỗi ' + r.status + (j && j.error && j.error.message ? ': ' + String(j.error.message).slice(0, 120) : ''));
-    const p = ((((j && j.candidates) || [])[0] || {}).content || {}).parts || [];
-    const a = p.find(x => x && x.inlineData && x.inlineData.data);
-    if (!a) throw new Error('Gemini không trả tiếng');
-    const rate = Number((/rate=(\d+)/.exec(a.inlineData.mimeType || '') || [])[1]) || 24000;
-    const bin = atob(a.inlineData.data), n = bin.length >> 1, f = new Float32Array(n);
-    for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; f[i] = v / 32768; }
-    const buf = ctxAm.createBuffer(1, n, rate); buf.getChannelData(0).set(f);
-    return buf;
-  }
-  async function amFpt(text) {
-    const r = await goi({ method: 'POST', url: 'https://api.fpt.ai/hmi/tts/v5', headers: { api_key: cfg.khoaFpt, voice: cfg.giongFpt || 'leminh', format: 'mp3' }, data: text });
-    let j = null; try { j = JSON.parse(r.responseText); } catch (e) {}
-    if (r.status !== 200 || !j || j.error !== 0 || !j.async) throw new Error('FPT lỗi ' + r.status + (j && j.message ? ': ' + String(j.message).slice(0, 120) : ''));
-    ganFpt(text.length);
-    for (let lan = 0; lan < 40; lan++) {   // FPT trả link trước, file tiếng có sau vài giây
-      await new Promise(ok => setTimeout(ok, lan ? 1500 : 1000));
-      const a = await goi({ method: 'GET', url: j.async, responseType: 'arraybuffer', timeout: 30000 });
-      if (a.status === 200 && a.response && a.response.byteLength > 1000) return await ctxAm.decodeAudioData(a.response);
-    }
-    throw new Error('FPT chưa trả file tiếng');
-  }
-  function ganFpt(n) { ghi('fptdung', { thang: thangNay(), so: fptDaDung() + n }); }
-  function phat(buf) {
-    return new Promise(ok => {
-      const s = ctxAm.createBufferSource(); s.buffer = buf; s.connect(ctxAm.destination);
-      if (onl) onl.nguon = s;
-      s.onended = () => ok(); s.start();
-    });
-  }
-  // Trả 'xong' khi đọc hết, 'dung' khi người chơi dừng giữa chừng, false khi mọi nguồn online đều hỏng.
-  async function docOnline(text) {
-    const so = ++phien;
-    try {
-      ctxAm = ctxAm || new (window.AudioContext || window.webkitAudioContext)();
-      if (ctxAm.state === 'suspended') ctxAm.resume();   // gọi ngay trong lúc bấm, trình duyệt mới cho phát tiếng
-    } catch (e) { return false; }
-    const nguon = [];
-    if (gemConLuot()) nguon.push(['Gemini', chiaKhuc(text, 8000).map(k => () => amGemini(k))]);
-    if (fptCon(text.length)) nguon.push(['FPT', chiaKhuc(text, 2000).map(k => () => amFpt(k))]);
-    for (const [ten, viec] of nguon) {
-      try {
-        baoNhanh('Đang tạo giọng ' + ten + '…');
-        let sau = viec[0](); sau.catch(() => {});
-        for (let i = 0; i < viec.length; i++) {
-          const buf = await sau;
-          if (so !== phien) return 'dung';
-          if (i + 1 < viec.length) { sau = viec[i + 1](); sau.catch(() => {}); }   // tạo khúc sau trong lúc đọc khúc này
-          await phat(buf);
-          if (so !== phien) return 'dung';
-        }
-        onl = null; dangDoc = false; hang = []; viTri = 0; capNhatNut();
-        return 'xong';
-      } catch (e) {
-        if (so !== phien) return 'dung';
-        if (onl) onl.nguon = null;
-        baoNhanh(e.message + '. Chuyển nguồn khác.');
-      }
-    }
-    return false;
-  }
-  function tinhTrangOnline() {
-    const g = !cfg.khoaGem ? 'chưa có khóa' : gemConLuot() ? 'còn lượt hôm nay' : 'hết lượt, hồi lại lúc 15h';
-    const f = !cfg.khoaFpt ? 'chưa có khóa' : 'đã dùng ' + fptDaDung().toLocaleString('vi-VN') + '/' + FPT_TRAN.toLocaleString('vi-VN') + ' ký tự tháng này';
-    return 'Gemini: ' + g + '. FPT: ' + f + '. Hết cả hai thì đọc bằng giọng của máy.';
-  }
+  function dungDoc() { dangDoc = false; choChon = false; hang = []; viTri = 0; if (tts) tts.cancel(); capNhatNut(); }
 
   let oBao = null, henBao = 0;
   function baoNhanh(chu) {
@@ -882,22 +752,7 @@
       so.style.cssText = 'width:70px;padding:2px 4px;border-radius:4px;border:1px solid rgba(128,128,128,.6);background:#222;color:#fff;font-size:13px;';
       so.addEventListener('change', () => { const v = Math.min(1000, Math.max(10, Math.round(Number(so.value)) || cfg.giuLuot)); so.value = v; cfg.giuLuot = v; ghi('giuluot', v); henQuet(); });   // chỉ áp khi gõ xong (Enter hoặc chạm ra ngoài), để lúc đang gõ dở không gỡ nhầm
       h.appendChild(so); }
-    o('Nâng giọng lời thoại (giọng máy)', 'nangGiong', 'nanggiong');
-
-    const tieuDe = document.createElement('div'); tieuDe.textContent = 'Giọng online'; tieuDe.style.cssText = 'margin:10px 0 2px;font-weight:600;border-top:1px solid rgba(128,128,128,.4);padding-top:8px;';
-    bang.appendChild(tieuDe);
-    const tinh = document.createElement('div'); tinh.style.cssText = 'font-size:11px;opacity:.75;margin-bottom:4px;';
-    const capNhatTinh = () => { tinh.textContent = tinhTrangOnline(); };
-    const KIEU_O = 'width:110px;padding:2px 4px;border-radius:4px;border:1px solid rgba(128,128,128,.6);background:#222;color:#fff;font-size:13px;';
-    const oChu = (chu, khoa, luu, kieu, goiY) => { const h = dongCaiDat(chu); const c = document.createElement('input'); c.type = kieu; c.value = cfg[khoa] || ''; c.placeholder = goiY || ''; c.autocomplete = 'off'; c.spellcheck = false; c.style.cssText = KIEU_O;
-      c.addEventListener('change', () => { cfg[khoa] = c.value.trim(); c.value = cfg[khoa]; ghi(luu, cfg[khoa]); capNhatTinh(); }); h.appendChild(c); };
-    oChu('Khóa Gemini', 'khoaGem', 'khoagem', 'password', 'dán khóa API');
-    oChu('Giọng Gemini', 'giongGem', 'gionggem', 'text', 'Charon');
-    oChu('Khóa FPT.AI', 'khoaFpt', 'khoafpt', 'password', 'dán khóa API');
-    { const h = dongCaiDat('Giọng FPT'); const c = document.createElement('select'); c.style.cssText = KIEU_O;
-      for (const [v, t] of [['leminh', 'Lê Minh (nam Bắc)'], ['giahuy', 'Gia Huy (nam Trung)'], ['banmai', 'Ban Mai (nữ Bắc)'], ['thuminh', 'Thu Minh (nữ Bắc)'], ['myan', 'Mỹ An (nữ Trung)'], ['lannhi', 'Lan Nhi (nữ Nam)'], ['linhsan', 'Linh San (nữ Nam)']]) { const op = document.createElement('option'); op.value = v; op.textContent = t; c.appendChild(op); }
-      c.value = cfg.giongFpt; c.addEventListener('change', () => { cfg.giongFpt = c.value; ghi('giongfpt', c.value); }); h.appendChild(c); }
-    capNhatTinh(); bang.appendChild(tinh);
+    o('Nâng giọng lời thoại', 'nangGiong', 'nanggiong');
     document.body.appendChild(bang);
   }
   function dungKhung() {
