@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.7.5
+// @version      1.7.6
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -306,7 +306,6 @@
       css.push(`::highlight(${H_DUOI}){color:${tron(b.chu, b.nen, cfg.nhat)};}`);
       css.push(`::highlight(${H_DUOI_THOAI}){color:${cfg.mau ? tron(mauThoai, b.nen, cfg.nhat) : tron(b.chu, b.nen, cfg.nhat)};}`);
     }
-    if (coHighlight && cfg.ten) css.push('::highlight(dp-ten){text-decoration:underline dotted;text-decoration-color:rgba(128,128,128,.7);text-underline-offset:3px;}');
     if (cfg.nhe && !kyUcBan) css.push('ms-chat-turn{content-visibility:auto;contain-intrinsic-size:auto 500px;}');
     if (cfg.an) {
       css.push('[data-dp-an="dong"]{font-size:0 !important;line-height:0 !important;cursor:pointer;}');
@@ -935,9 +934,8 @@
     }, 4000);
   }
   function capNhatTen(gan) {
-    if (!cfg.ten) { if (coHighlight) CSS.highlights.delete('dp-ten'); return; }
+    if (!cfg.ten) return;
     const tatCa = Array.from(document.querySelectorAll('ms-chat-turn'));
-    const r = [];
     let moi = false;
     for (const g of gan) {
       const thuTu = tatCa.indexOf(g) + soDaGo;
@@ -945,12 +943,9 @@
         const text = ds.map(n => n.nodeValue || '').join('');
         if (text.trim().length < 2 || laChuHan(text) || text.trim().startsWith('[☯')) continue;
         if (ghiTen(soTen, bam(text), thuTu, text)) moi = true;
-        if (!coHighlight) continue;
-        for (const n of ds) for (const { i, j } of timTen(n.nodeValue || '')) { try { const x = new Range(); x.setStart(n, i); x.setEnd(n, j); r.push(x); } catch (e) {} }
       }
     }
     if (moi) luuSoTen();
-    if (coHighlight) CSS.highlights.set('dp-ten', new Highlight(...r));
   }
   let khungTen = null;
   function dongKhungTen() { if (khungTen) { khungTen.remove(); khungTen = null; } }
