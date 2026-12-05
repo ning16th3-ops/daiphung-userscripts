@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.8.1
+// @version      1.9.0
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -13,6 +13,11 @@
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
+// @grant        GM_xmlhttpRequest
+// @connect      huggingface.co
+// @connect      hf.co
+// @connect      cdn.jsdelivr.net
+// @require      https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js
 // ==/UserScript==
 
 (() => {
@@ -272,7 +277,8 @@
     mauRieng: doc('mau', ''),
     tocDo: Number(doc('tocdo', 1.1)) || 1.1,
     giong: doc('giong', ''),
-    nangGiong: doc('nanggiong', true),   // đọc lời thoại cao giọng hơn lời dẫn
+    nangGiong: doc('nanggiong', true),   // đọc lời thoại cao giọng hơn lời dẫn (giọng máy)
+    korva: doc('korva', true),           // giọng Hoàng Nam (KorvaTTS) chạy ngay trên máy
     nhat: Math.min(0.9, Math.max(0.3, Number(doc('nhat', 0.58)) || 0.58)), // nửa sau của từ giữ bao nhiêu phần màu chữ
   };
 
@@ -568,25 +574,300 @@
     g = g || luotDeDoc();
     if (!g) return;
     hang = [];
+    const tho = [];   // nguyên đoạn, cho giọng Hoàng Nam
     let tu = !tuKhoi; // có đoạn bắt đầu thì bỏ qua các đoạn đứng trước nó
     for (const [khoi, ds] of khoiCuaLuot(g, '[data-dp-an],[data-dp-kem]')) {
       if (!tu) { if (khoi === tuKhoi || tuKhoi.contains(khoi)) tu = true; else continue; }
       const text = ds.map(n => n.nodeValue || '').join('');
       if (laDauSo(text) || laChuHan(text) || text.trim().startsWith('[☯')) continue;
-      hang.push(...chiaDoan(text));
+      const ds2 = chiaDoan(text);
+      if (ds2.length) { hang.push(...ds2); tho.push(text.replace(/\s+/g, ' ').trim()); }
     }
     viTri = 0;
     if (!hang.length) return;
-    dangDoc = true; tts.cancel(); docTiep(); capNhatNut();
+    if (tts) tts.cancel();
+    if (cfg.korva && kv.trang === 'san') {
+      kvPhat = { nguon: null }; dangDoc = true; capNhatNut();
+      docKorva(tho.join('\n\n')).then(kq => {
+        if (kq === false && kvPhat && dangDoc) { kvPhat = null; viTri = 0; baoNhanh('Giọng Hoàng Nam lỗi: ' + kv.loi + '. Đọc bằng giọng máy.'); if (tts) docTiep(); else dungDoc(); }
+      });
+      return;
+    }
+    if (cfg.korva) {   // chưa sẵn sàng: tải ngầm, lượt này đọc tạm bằng giọng máy
+      if (kv.trang === 'chua') napKorva().then(() => baoNhanh('Giọng Hoàng Nam đã sẵn sàng. Lần bấm 🔊 sau sẽ đọc bằng giọng này.'), () => {});
+      if (kv.trang === 'hong') { if (!kv.daBaoLoi) { kv.daBaoLoi = true; baoNhanh('Không dùng được giọng Hoàng Nam: ' + kv.loi + '. Đọc bằng giọng máy.'); } }
+      else baoNhanh('Giọng Hoàng Nam: ' + chuTrangKorva() + ' Lượt này đọc tạm bằng giọng máy.');
+    }
+    if (!tts) { hang = []; return; }
+    dangDoc = true; docTiep(); capNhatNut();
   }
   function bamDoc() {
-    if (!tts) return;
-    if (dangDoc) { dangDoc = false; tts.cancel(); capNhatNut(); return; }      // tạm dừng: giữ vị trí
-    if (hang.length && viTri < hang.length) { dangDoc = true; docTiep(); capNhatNut(); return; } // đọc tiếp
+    if (!tts && !kvPhat && !(cfg.korva && kv.trang === 'san')) return;
+    if (dangDoc) {                                                             // tạm dừng: giữ vị trí
+      dangDoc = false; if (kvPhat) { try { ctxAm.suspend(); } catch (e) {} } else tts.cancel(); capNhatNut(); return;
+    }
+    if (hang.length && viTri < hang.length) { dangDoc = true; if (kvPhat) { try { ctxAm.resume(); } catch (e) {} } else docTiep(); capNhatNut(); return; } // đọc tiếp
     choChon = !choChon; capNhatNut();                                          // chờ người chơi chạm vào một đoạn
     if (choChon) baoNhanh('Chạm vào đoạn muốn nghe. Bấm 👆 lần nữa để thôi.');
   }
-  function dungDoc() { dangDoc = false; choChon = false; hang = []; viTri = 0; if (tts) tts.cancel(); capNhatNut(); }
+  function dungDoc() {
+    phien++;
+    const p = kvPhat; kvPhat = null;
+    if (p && p.nguon) { try { p.nguon.stop(); } catch (e) {} }
+    if (ctxAm && ctxAm.state === 'suspended') { try { ctxAm.resume(); } catch (e) {} }
+    dangDoc = false; choChon = false; hang = []; viTri = 0; if (tts) tts.cancel(); capNhatNut();
+  }
+  // ==== KORVA (bắt đầu) ==== giọng KorvaTTS chạy trong trình duyệt, chép theo pipeline korvatts 0.1.3 (Apache-2.0)
+  const Korva = (() => {
+    const LANGS = ['en', 'ko', 'ja', 'ar', 'bg', 'cs', 'da', 'de', 'el', 'es', 'et', 'fi', 'fr', 'hi', 'hr', 'hu', 'id', 'it', 'lt', 'lv', 'nl', 'pl', 'pt', 'ro', 'ru', 'sk', 'sl', 'sv', 'tr', 'uk', 'vi', 'na'];
+    const EMOJI = /[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}☀-⛿✀-➿\u{1F1E6}-\u{1F1FF}]+/gu;
+    const THAY_CHU = [['–', '-'], ['‑', '-'], ['—', '-'], ['_', ' '], ['“', '"'], ['”', '"'], ['‘', "'"], ['’', "'"], ['´', "'"], ['`', "'"], ['[', ' '], [']', ' '], ['|', ' '], ['/', ' '], ['#', ' '], ['→', ' '], ['←', ' ']];
+    const THAY_CUM = [['@', ' at '], ['e.g.,', 'for example, '], ['i.e.,', 'that is, ']];
+    const DUOI = /[.!?;:,'"')\]}…。」』】〉》›»]$/u;
+    const TACH_CAU = /(?<!Mr\.)(?<!Mrs\.)(?<!Ms\.)(?<!Dr\.)(?<!Prof\.)(?<!Sr\.)(?<!Jr\.)(?<!Ph\.D\.)(?<!etc\.)(?<!e\.g\.)(?<!i\.e\.)(?<!vs\.)(?<!Inc\.)(?<!Ltd\.)(?<!Co\.)(?<!Corp\.)(?<!St\.)(?<!Ave\.)(?<!Blvd\.)(?<!\b[A-Z]\.)(?<=[.!?])\s+/u;
+    const dai = s => { let n = 0; for (const _ of s) n++; return n; };   // độ dài theo ký tự như Python
+
+    function chuanHoa(text, lang) {
+      if (!LANGS.includes(lang)) throw new Error('ngôn ngữ không hỗ trợ: ' + lang);
+      text = text.normalize('NFKD').replace(EMOJI, '');
+      for (const [a, b] of THAY_CHU) text = text.split(a).join(b);
+      text = text.replace(/[♥☆♡©\\]/gu, '');
+      for (const [a, b] of THAY_CUM) text = text.split(a).join(b);
+      text = text.replace(/ ([,.!?;:'])/gu, '$1');
+      for (const dup of ['""', "''", '``']) while (text.includes(dup)) text = text.split(dup).join(dup[0]);
+      text = text.replace(/\s+/gu, ' ').trim();
+      if (text && !DUOI.test(text)) text += '.';
+      return '<' + lang + '>' + text + '</' + lang + '>';
+    }
+    function catCauDai(cau, toiDa) {
+      if (dai(cau) <= toiDa) return [cau];
+      const ds = []; let cur = '';
+      for (const tu of cau.split(/\s+/u).filter(Boolean)) {
+        if (cur && dai(cur) + dai(tu) + 1 > toiDa) { ds.push(cur); cur = tu; } else cur += (cur ? ' ' : '') + tu;
+      }
+      if (cur) ds.push(cur);
+      const kq = [];
+      for (const p of ds) { const a = Array.from(p); for (let i = 0; i < a.length; i += toiDa) kq.push(a.slice(i, i + toiDa).join('')); }
+      return kq;
+    }
+    function chiaKhuc(text, toiDa = 300) {
+      const doan = text.trim().split(/\n\s*\n+/u).map(p => p.trim()).filter(Boolean);
+      const kq = [];
+      for (const p of doan) {
+        let cur = '';
+        for (const cau of p.split(TACH_CAU)) for (const m of catCauDai(cau, toiDa)) {
+          if (dai(cur) + dai(m) + 1 <= toiDa) cur += (cur ? ' ' : '') + m;
+          else { if (cur) kq.push(cur.trim()); cur = m; }
+        }
+        if (cur) kq.push(cur.trim());
+      }
+      return kq;
+    }
+    function maHoa(text, lang, bangMa) {
+      const ids = [];
+      for (const ch of chuanHoa(text, lang)) { const c = ch.codePointAt(0); if (c < bangMa.length && bangMa[c] >= 0) ids.push(bangMa[c]); }
+      return ids;
+    }
+    function catDuoi(wav, sr) {   // bỏ tiếng rè sau khoảng lặng cuối, rồi làm nhỏ dần 30 ms cuối
+      const frame = Math.trunc(0.02 * sr), start = Math.max(0, wav.length - Math.trunc(0.6 * sr)), minGap = 0.05 * sr;
+      let gapStart = null, run = 0, best = null;
+      for (let i = start; i < wav.length - frame; i += frame) {
+        let s = 0; for (let k = i; k < i + frame; k++) s += wav[k] * wav[k];
+        if (Math.sqrt(s / frame) < 0.01) { if (run === 0) gapStart = i; run += frame; }
+        else { if (run >= minGap) best = gapStart; run = 0; }
+      }
+      if (run >= minGap) best = gapStart;
+      if (best !== null) {
+        const sau = wav.subarray(best + Math.trunc(0.05 * sr));
+        let peak = 0; for (let k = 0; k < sau.length; k++) { const v = Math.abs(sau[k]); if (v > peak) peak = v; }
+        if (peak < 0.05 || (sau.length <= Math.trunc(0.35 * sr) && peak >= 0.4)) wav = wav.slice(0, best + Math.trunc(0.05 * sr));
+      }
+      const n = Math.min(wav.length, Math.trunc(0.03 * sr));
+      for (let k = 0; k < n; k++) wav[wav.length - n + k] *= n > 1 ? 1 - k / (n - 1) : 0;
+      return wav;
+    }
+    function nhieuChuan() {   // phân phối chuẩn (Box–Muller)
+      let u = 0; while (u === 0) u = Math.random();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random());
+    }
+    function doc3(entry) {   // style json: {data (lồng nhau hoặc phẳng), dims}
+      const flat = (function phang(a, o) { if (Array.isArray(a)) for (const x of a) phang(x, o); else o.push(a); return o; })(entry.data, []);
+      return new ort.Tensor('float32', Float32Array.from(flat), entry.dims.map(Number));
+    }
+
+    class May {
+      // tep: { 'tts.json': string, 'unicode_indexer.json': string, 'giong.json': string, '<tên>.onnx': Uint8Array }
+      static async tao(tep, opt = {}) {
+        const m = new May();
+        m.cfg = JSON.parse(tep['tts.json']);
+        m.bangMa = JSON.parse(tep['unicode_indexer.json']);
+        const g = JSON.parse(tep['giong.json']);
+        m.ttl = doc3(g.style_ttl); m.dpS = doc3(g.style_dp);
+        m.sr = m.cfg.ae.sample_rate;
+        m.chunk = m.cfg.ae.base_chunk_size * m.cfg.ttl.chunk_compress_factor;
+        m.D = m.cfg.ttl.latent_dim * m.cfg.ttl.chunk_compress_factor;
+        const so = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+        for (const [k, f] of [['dp', 'duration_predictor.onnx'], ['te', 'text_encoder.onnx'], ['ve', 'vector_estimator.onnx'], ['voc', 'vocoder.onnx']]) {
+          m[k] = await ort.InferenceSession.create(tep[f], so);
+          if (opt.boTep) tep[f] = null;   // nhả bộ nhớ của file gốc
+        }
+        m.nhieu = opt.nhieu || ((D, L) => { const a = new Float32Array(D * L); for (let i = 0; i < a.length; i++) a[i] = nhieuChuan(); return a; });
+        return m;
+      }
+      async chay(s, vao) { const r = await s.run(vao); return r[s.outputNames[0]]; }
+      // Một khúc câu → tiếng (Float32Array, đã cắt đuôi)
+      async doc1(text, buoc = 32, tocDo = 1.05, lang = 'vi') {
+        const ids = maHoa(text, lang, this.bangMa);
+        if (!ids.length) return new Float32Array(0);
+        const T = ids.length;
+        const textIds = new ort.Tensor('int64', BigInt64Array.from(ids, BigInt), [1, T]);
+        const textMask = new ort.Tensor('float32', new Float32Array(T).fill(1), [1, 1, T]);
+        const d0 = (await this.chay(this.dp, { text_ids: textIds, style_dp: this.dpS, text_mask: textMask })).data[0];
+        const dur = Math.fround(d0 / Math.fround(tocDo));
+        const emb = await this.chay(this.te, { text_ids: textIds, style_ttl: this.ttl, text_mask: textMask });
+        const wavLen = Math.trunc(Math.fround(dur * this.sr));
+        const L = Math.max(1, Math.floor((wavLen + this.chunk - 1) / this.chunk));
+        let latent = new ort.Tensor('float32', this.nhieu(this.D, L), [1, this.D, L]);
+        const latentMask = new ort.Tensor('float32', new Float32Array(L).fill(1), [1, 1, L]);
+        const tong = new ort.Tensor('float32', Float32Array.of(buoc), [1]);
+        for (let b = 0; b < buoc; b++) {
+          latent = await this.chay(this.ve, { noisy_latent: latent, text_emb: emb, style_ttl: this.ttl, text_mask: textMask, latent_mask: latentMask, current_step: new ort.Tensor('float32', Float32Array.of(b), [1]), total_step: tong });
+        }
+        const wav = (await this.chay(this.voc, { latent })).data;
+        return catDuoi(Float32Array.from(wav.subarray(0, Math.trunc(dur * this.sr))), this.sr);
+      }
+    }
+    return { May, chuanHoa, chiaKhuc, maHoa, catDuoi };
+  })();
+  // ==== KORVA (hết) ====
+
+  // ---- giọng Hoàng Nam (KorvaTTS): tải model một lần về trình duyệt, đọc ngay trên máy, không cần mạng sau đó
+  const KV_HF = 'https://huggingface.co/dogenthq/KorvaTTS/resolve/main/';
+  const KV_TEP = [
+    ['wasm', 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort-wasm-simd.wasm', 'bin'],
+    ['tts.json', KV_HF + 'onnx/tts.json', 'text'],
+    ['unicode_indexer.json', KV_HF + 'onnx/unicode_indexer.json', 'text'],
+    ['giong.json', KV_HF + 'voice_styles/hoang_nam.json', 'text'],
+    ['duration_predictor.onnx', KV_HF + 'onnx/duration_predictor.onnx', 'bin'],
+    ['text_encoder.onnx', KV_HF + 'onnx/text_encoder.onnx', 'bin'],
+    ['vector_estimator.onnx', KV_HF + 'onnx/vector_estimator.onnx', 'bin'],
+    ['vocoder.onnx', KV_HF + 'onnx/vocoder.onnx', 'bin'],
+  ];
+  const KV_BAN = 'hoang_nam-1/';   // đổi khi đổi model để tải lại
+  const kv = { trang: 'chua', may: null, hua: null, loi: '', buoc: 12, tienDo: null, daBaoLoi: false };
+  let kvPhat = null, phien = 0, ctxAm = null;
+  function moKho() {
+    return new Promise((ok, loi) => {
+      const r = indexedDB.open('dp-korva', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('tep');
+      r.onsuccess = () => ok(r.result); r.onerror = () => loi(r.error || new Error('không mở được bộ nhớ'));
+    });
+  }
+  const layTep = (db, k) => new Promise((ok, loi) => { const q = db.transaction('tep').objectStore('tep').get(KV_BAN + k); q.onsuccess = () => ok(q.result); q.onerror = () => loi(q.error); });
+  const catTep = (db, k, v) => new Promise((ok, loi) => { const t = db.transaction('tep', 'readwrite'); t.objectStore('tep').put(v, KV_BAN + k); t.oncomplete = () => ok(); t.onerror = () => loi(t.error || new Error('hết chỗ lưu')); t.onabort = () => loi(t.error || new Error('hết chỗ lưu')); });
+  async function taiVe(url, kieu, tienDo) {
+    try {   // Hugging Face và jsDelivr cho tải thẳng từ trang
+      const r = await fetch(url, { credentials: 'omit' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (kieu === 'text') return await r.text();
+      const tong = Number(r.headers.get('content-length')) || 0;
+      if (!r.body || !r.body.getReader) return await r.arrayBuffer();
+      const doc = r.body.getReader(), manh = []; let co = 0;
+      for (;;) { const { done, value } = await doc.read(); if (done) break; manh.push(value); co += value.length; tienDo(co, tong); }
+      return await new Blob(manh).arrayBuffer();
+    } catch (e) {   // trang chặn thì nhờ trình quản lý script tải hộ
+      if (typeof GM_xmlhttpRequest !== 'function') throw e;
+      return await new Promise((ok, loi) => {
+        try {
+          GM_xmlhttpRequest({ method: 'GET', url, responseType: kieu === 'text' ? 'text' : 'arraybuffer',
+            onprogress: p => tienDo(p.loaded || 0, p.total || 0),
+            onload: r => (r.status === 200 && (kieu === 'text' ? typeof r.responseText === 'string' : r.response)) ? ok(kieu === 'text' ? r.responseText : r.response) : loi(new Error('HTTP ' + r.status)),
+            onerror: () => loi(new Error('lỗi mạng')), ontimeout: () => loi(new Error('quá giờ')) });
+        } catch (e2) { loi(e2); }
+      });
+    }
+  }
+  async function korvaDaTaiDu() {
+    try { const db = await moKho(); for (const [ten] of KV_TEP) if ((await layTep(db, ten)) == null) { db.close(); return false; } db.close(); return true; } catch (e) { return false; }
+  }
+  function napKorva() {
+    if (kv.hua) return kv.hua;
+    kv.trang = 'dangtai'; kv.loi = '';
+    kv.hua = (async () => {
+      if (typeof ort === 'undefined') throw new Error('chưa nạp được thư viện ONNX');
+      if (!window.indexedDB) throw new Error('trình duyệt không cho lưu file');
+      const db = await moKho(), tep = {};
+      for (let i = 0; i < KV_TEP.length; i++) {
+        const [ten, url, kieu] = KV_TEP[i];
+        let v = await layTep(db, ten);
+        if (v == null) {
+          kv.tienDo = { i: i + 1, n: KV_TEP.length, pt: 0 };
+          v = await taiVe(url, kieu, (a, b) => { kv.tienDo = { i: i + 1, n: KV_TEP.length, pt: b ? Math.min(99, Math.round(a * 100 / b)) : 0, mb: Math.round(a / 1048576) }; });
+          await catTep(db, ten, v);
+        }
+        tep[ten] = kieu === 'bin' ? new Uint8Array(v) : v;
+      }
+      db.close();
+      kv.tienDo = { khoi: true };
+      const wasmUrl = URL.createObjectURL(new Blob([tep.wasm], { type: 'application/wasm' }));
+      tep.wasm = null;
+      ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = false;
+      ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': wasmUrl, 'ort-wasm.wasm': wasmUrl };
+      const may = await Korva.May.tao(tep, { boTep: true });
+      await may.doc1('Xin chào.', 2, 1.05);                    // chạy nháp cho máy nóng lên
+      const t0 = performance.now(), w = await may.doc1('Xin chào các bạn.', 8, 1.05);
+      const rtf8 = (performance.now() - t0) / 1000 / Math.max(0.3, w.length / may.sr);
+      kv.buoc = Math.max(4, Math.min(24, Math.floor(0.6 * 8 / Math.max(rtf8, 1e-3))));   // nhiều bước thì hay hơn nhưng chậm hơn; giữ tốc độ tạo nhanh hơn tốc độ đọc
+      kv.may = may; kv.trang = 'san'; kv.tienDo = null;
+    })().catch(e => { kv.trang = 'hong'; kv.loi = String((e && e.message) || e).slice(0, 160); kv.tienDo = null; throw e; });
+    kv.hua.catch(() => {});
+    return kv.hua;
+  }
+  function chuTrangKorva() {
+    if (!cfg.korva) return 'Đang tắt.';
+    if (kv.trang === 'san') return 'Sẵn sàng (' + kv.buoc + ' bước).';
+    if (kv.trang === 'hong') return 'Lỗi: ' + kv.loi + '. Tải lại trang để thử lại.';
+    if (kv.trang === 'dangtai') { const t = kv.tienDo; return !t ? 'Đang chuẩn bị…' : t.khoi ? 'Đang khởi động model…' : 'Đang tải file ' + t.i + '/' + t.n + (t.pt ? ': ' + t.pt + '%' : t.mb ? ': ' + t.mb + ' MB' : '') + ' (chỉ tải lần đầu).'; }
+    return 'Chưa tải. Bấm 🔊 lần đầu sẽ tự tải (vài trăm MB, nên dùng wifi).';
+  }
+  function phatMau(mau, sr, imLang) {
+    return new Promise(ok => {
+      const buf = ctxAm.createBuffer(1, Math.max(1, mau.length + Math.round(imLang * sr)), sr);
+      buf.getChannelData(0).set(mau);
+      const s = ctxAm.createBufferSource(); s.buffer = buf; s.connect(ctxAm.destination);
+      if (kvPhat) kvPhat.nguon = s;
+      s.onended = () => ok(); s.start();
+    });
+  }
+  // Trả 'xong' khi đọc hết, 'dung' khi người chơi dừng, false khi lỗi.
+  async function docKorva(text) {
+    const so = ++phien;
+    try {
+      ctxAm = ctxAm || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctxAm.state === 'suspended') ctxAm.resume();   // gọi ngay lúc bấm thì trình duyệt mới cho phát tiếng
+    } catch (e) { kv.loi = 'không phát được âm thanh'; return false; }
+    const may = kv.may, khuc = Korva.chiaKhuc(text, 300), toc = Math.min(2, Math.max(0.5, cfg.tocDo));
+    if (!khuc.length) return 'xong';
+    try {
+      let sau = may.doc1(khuc[0], kv.buoc, toc);
+      for (let i = 0; i < khuc.length; i++) {
+        const mau = await sau;
+        if (so !== phien) return 'dung';
+        const dangPhat = phatMau(mau, may.sr, i + 1 < khuc.length ? 0.3 : 0);
+        if (i + 1 < khuc.length) { await new Promise(r => setTimeout(r, 30)); sau = may.doc1(khuc[i + 1], kv.buoc, toc); sau.catch(() => {}); }   // tạo khúc sau trong lúc đọc khúc này
+        await dangPhat;
+        if (so !== phien) return 'dung';
+      }
+      kvPhat = null; dangDoc = false; hang = []; viTri = 0; capNhatNut();
+      return 'xong';
+    } catch (e) {
+      if (so !== phien) return 'dung';
+      kv.loi = String((e && e.message) || e).slice(0, 160);
+      return false;
+    }
+  }
+  // Model đã nằm sẵn trong máy thì khởi động ngầm sau khi trang tải xong, để lần bấm 🔊 đầu tiên đọc luôn bằng giọng Hoàng Nam.
+  setTimeout(() => { if (cfg.korva && cfg.doc && kv.trang === 'chua') korvaDaTaiDu().then(du => { if (du && kv.trang === 'chua') napKorva(); }); }, 8000);
 
   let oBao = null, henBao = 0;
   function baoNhanh(chu) {
@@ -752,7 +1033,9 @@
       so.style.cssText = 'width:70px;padding:2px 4px;border-radius:4px;border:1px solid rgba(128,128,128,.6);background:#222;color:#fff;font-size:13px;';
       so.addEventListener('change', () => { const v = Math.min(1000, Math.max(10, Math.round(Number(so.value)) || cfg.giuLuot)); so.value = v; cfg.giuLuot = v; ghi('giuluot', v); henQuet(); });   // chỉ áp khi gõ xong (Enter hoặc chạm ra ngoài), để lúc đang gõ dở không gỡ nhầm
       h.appendChild(so); }
-    o('Nâng giọng lời thoại', 'nangGiong', 'nanggiong');
+    o('Nâng giọng lời thoại (giọng máy)', 'nangGiong', 'nanggiong');
+    o('Giọng Hoàng Nam (offline)', 'korva', 'korva', () => { if (cfg.korva && kv.trang === 'chua') korvaDaTaiDu().then(du => { if (du) napKorva(); }); });
+    { const t = document.createElement('div'); t.style.cssText = 'font-size:11px;opacity:.75;margin:-2px 0 4px;'; t.textContent = chuTrangKorva(); bang.appendChild(t); }
     document.body.appendChild(bang);
   }
   function dungKhung() {
