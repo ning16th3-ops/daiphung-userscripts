@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Đại Phụng · Ký ức chuyển chat
 // @namespace    local.daiphung.memory
-// @version      1.0.6
+// @version      1.0.7
 // @description  Bản cho ván Đại Phụng Đả Canh Nhân, làm lại từ Thương Minh · Ký ức 3.10.3; khớp prompt GM từ v87. Chuyển chat 2.2 (SAVE BLOCK + hồ sơ, KHÔI PHỤC TIẾN TRÌNH): ngày D, Bảng Nhiệm vụ, /xet, gói canon và phụ lục. Tự nén hồ sơ NPC vắng mặt lâu. Giữ màn hình sáng khi chuẩn bị chuyển chat. GM SECRET chỉ tiếng Trung. Không gọi API riêng.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
@@ -230,14 +230,16 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
   const ZH_NAME = /[（(]\s*([\u3400-\u9fff\uF900-\uFAFF·・]{1,16})\s*[)）]/u;
   const ZH_ONLY = /^[\u3400-\u9fff\uF900-\uFAFF·・]{1,16}$/u;
   const NPC_FIRST_BATCH = 10, NPC_BATCH = 15;
-  // Nén: NPC còn sống vắng mặt NPC_COMPRESS_AT lần chuyển chat liền thì được viết lại thành 4 dòng.
+  // Nén: NPC vắng mặt NPC_COMPRESS_AT lần chuyển chat liền thì được viết lại thành 4 dòng,
+  // trừ khi model xét là còn vai (ghi Còn vai: CÓ): giữ hồ sơ đầy đủ, cứ thêm NPC_COMPRESS_AT lần vắng thì xét lại.
   const NPC_COMPRESS_AT = 3, NPC_COMPRESS_BATCH = 25, NPC_SHORT = 300;
   const lowerNFC = t => String(t || '').normalize('NFC').toLowerCase();
-  const MARK_LINE = /^\s*(?:[-•*]\s*)?(?:Vắng mặt|Đã nén)\s*[:：]/u;
+  const MARK_LINE = /^\s*(?:[-•*]\s*)?(?:Vắng mặt|Đã nén|Còn vai)\s*[:：]/u;
   const absentCount = t => Number(/^\s*(?:[-•*]\s*)?Vắng mặt\s*[:：]\s*(\d+)/mu.exec(t)?.[1] || 0);
   const isCompressed = t => /^\s*(?:[-•*]\s*)?Đã nén\s*[:：]\s*CÓ/miu.test(t);
+  const isKept = t => /^\s*(?:[-•*]\s*)?Còn vai\s*[:：]\s*CÓ/miu.test(t);
   const stripMarks = t => String(t).split('\n').filter(l => !MARK_LINE.test(l)).join('\n').trim();
-  const withMarks = (t, n, packed) => [stripMarks(t), ...(packed ? ['Đã nén: CÓ'] : []), ...(n ? ['Vắng mặt: ' + n + ' lần chuyển chat liền'] : [])].join('\n');
+  const withMarks = (t, n, packed, kept) => [stripMarks(t), ...(packed ? ['Đã nén: CÓ'] : []), ...(kept ? ['Còn vai: CÓ'] : []), ...(n ? ['Vắng mặt: ' + n + ' lần chuyển chat liền'] : [])].join('\n');
   function parseNpcEntries(body) {
     const lines = normalize(body).split('\n'), prelude = [], entries = [];
     let cur = null;
@@ -275,9 +277,9 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
       const names = [e.zh, e.vi, ...e.aliases].filter(n => n && n.length >= 2);
       if (text === null || !e.zh || !names.length || names.some(n => text.includes(lowerNFC(n)))) present.push(key);
       else {
-        const n = absentCount(e.text) + 1, packed = isCompressed(e.text);
-        if (!packed && n >= NPC_COMPRESS_AT && stripMarks(e.text).length > NPC_SHORT) { compress.push(key); compressCounts[key] = n; }
-        else absent.push({ zh: e.zh, vi: e.vi, text: withMarks(e.text, n, packed) });
+        const n = absentCount(e.text) + 1, packed = isCompressed(e.text), kept = isKept(e.text);
+        if (!packed && n >= NPC_COMPRESS_AT && stripMarks(e.text).length > NPC_SHORT && (!kept || n % NPC_COMPRESS_AT === 0)) { compress.push(key); compressCounts[key] = n; }
+        else absent.push({ zh: e.zh, vi: e.vi, text: withMarks(e.text, n, packed, kept) });
       }
     }
     const batches = [present.slice(0, NPC_FIRST_BATCH)];
@@ -327,12 +329,13 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     const p = parseNpcEntries(sec2);
     if (!p.entries.length) return sec2;
     const counts = plan?.compressCounts || {}, has = k => Object.prototype.hasOwnProperty.call(counts, k);
-    const body = p.entries.map(e => has(entryKey(e)) ? withMarks(e.text, counts[entryKey(e)], true) : stripMarks(e.text));
+    const body = p.entries.filter(e => !(has(entryKey(e)) && isKept(e.text))).map(e => has(entryKey(e)) ? withMarks(e.text, counts[entryKey(e)], true) : stripMarks(e.text));
     return [normalize(sec2).split('\n')[0], ...(p.prelude ? [p.prelude] : []), ...body].join('\n\n');
   }
   function completeNpcs(job, sec2) {
-    sec2 = retagNpcs(sec2, job.npcPlan);
     const counts = job.npcPlan?.compressCounts || {};
+    const keptKeys = new Set(parseNpcEntries(sec2).entries.filter(e => Object.prototype.hasOwnProperty.call(counts, entryKey(e)) && isKept(e.text)).map(entryKey));
+    sec2 = retagNpcs(sec2, job.npcPlan);
     const have = new Set(parseNpcEntries(sec2).entries.map(entryKey)), extra = [], skipped = new Set();
     const push = e => { const k = entryKey(e); if (k && !have.has(k)) { have.add(k); extra.push(e.text); } };
     for (const e of job.npcPlan?.absent || []) push(e);
@@ -347,7 +350,7 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     }
     for (const e of oldNpcEntries(job.previous)) {
       const k = entryKey(e);
-      push({ ...e, text: Object.prototype.hasOwnProperty.call(counts, k) ? withMarks(e.text, counts[k], false) : stripMarks(e.text) });
+      push({ ...e, text: Object.prototype.hasOwnProperty.call(counts, k) ? withMarks(e.text, counts[k], false, keptKeys.has(k)) : stripMarks(e.text) });
     }
     const text = extra.length ? sec2 + '\n\n' + extra.join('\n\n') : sec2;
     const headers = text.split('\n').filter(l => NPC_HEAD.test(l)).join('\n') || text;
@@ -378,7 +381,7 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     if (!/^characters/.test(kind) || !plan || plan.legacy) return '';
     const names = list => list.map(k => plan.labels?.[k] || k).join(', '), batches = plan.batches || [[]], absent = plan.absent || [];
     const idx = Number(kind.slice(10)) - 1;
-    if (kind !== 'characters' && plan.compressFrom && idx >= plan.compressFrom) return '\n\nNÉN HỒ SƠ NPC CŨ: Các NPC sau đã vắng mặt ' + NPC_COMPRESS_AT + ' lần chuyển chat liền. Lượt này CHỈ viết hồ sơ RÚT GỌN cho họ: ' + names(batches[idx] || []) + '. Mỗi người đúng 4 dòng: dòng NPC:, dòng Xưng hô: và dòng Vóc người: như định dạng bên dưới, rồi MỘT dòng gồm nhận dạng ngắn, quan hệ với người chơi, ân oán/món nợ/lời hứa còn treo, điều họ biết về bí mật của người chơi (nếu có), vị trí cuối biết. Bỏ chi tiết vụn và chuyện cũ đã khép lại. Không viết NGƯỜI CHƠI, không viết NPC khác.';
+    if (kind !== 'characters' && plan.compressFrom && idx >= plan.compressFrom) return '\n\nNÉN HỒ SƠ NPC CŨ: Các NPC sau đã vắng mặt ' + NPC_COMPRESS_AT + ' lần chuyển chat liền. Lượt này xét từng người: ' + names(batches[idx] || []) + '. Người nào CÒN VAI (còn tuyến truyện dở với người chơi, còn ân oán, món nợ hay lời hứa chưa giải, là người thân, người yêu, thầy, đồng đội thân hay kẻ thù chính, hoặc gói canon cho thấy sẽ quay lại) thì KHÔNG nén: chỉ ghi đúng hai dòng, dòng NPC: như định dạng bên dưới rồi dòng Còn vai: CÓ. Người HẾT VAI thì viết hồ sơ RÚT GỌN, mỗi người đúng 4 dòng: dòng NPC:, dòng Xưng hô: và dòng Vóc người: như định dạng bên dưới, rồi MỘT dòng gồm nhận dạng ngắn, quan hệ với người chơi, ân oán/món nợ/lời hứa còn treo, điều họ biết về bí mật của người chơi (nếu có), vị trí cuối biết. Bỏ chi tiết vụn và chuyện cũ đã khép lại. Không viết NGƯỜI CHƠI, không viết NPC khác.';
     if (kind !== 'characters') return '\n\nPHÂN NHÓM HỒ SƠ: Lượt này CHỈ viết hồ sơ đầy đủ cho các NPC cũ sau, mỗi người một hồ sơ theo định dạng NPC: bên dưới: ' + names(batches[Number(kind.slice(10)) - 1] || []) + '. Không viết NGƯỜI CHƠI, không viết NPC khác.';
     if (!batches.flat().length && !absent.length) return '\n\nHỒ SƠ NPC: Lượt này viết NGƯỜI CHƠI và TẤT CẢ NPC (cũ lẫn mới) theo định dạng NPC: bên dưới, kể cả khi hồ sơ cũ viết theo kiểu khác.';
     let note = '\n\nPHÂN NHÓM HỒ SƠ: Lượt này viết NGƯỜI CHƠI, MỌI NPC MỚI chưa có trong hồ sơ cũ' + (batches[0].length ? ', và các NPC cũ sau: ' + names(batches[0]) : '') + '.';
@@ -529,14 +532,16 @@ function createTMHistoryReader(core, getRole, {Observer=globalThis.MutationObser
       const moved={...cached,index};cache.set(key,moved);return moved;
     }
     dirty.delete(element);
-    const chunks=[...element.querySelectorAll('ms-prompt-chunk,.text-chunk,ms-text-chunk')].filter(el=>!el.closest('ms-thought-chunk,[data-thought],.thoughts-container')&&!el.querySelector('ms-thought-chunk,[data-thought],.thoughts-container')&&!el.parentElement.closest('ms-prompt-chunk,.text-chunk,ms-text-chunk'));
+    const chunks=[...element.querySelectorAll('ms-prompt-chunk,.text-chunk,ms-text-chunk')].filter(el=>!el.closest('ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps')&&!el.querySelector('ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps')&&!el.parentElement.closest('ms-prompt-chunk,.text-chunk,ms-text-chunk'));
     const text=chunks.map(el=>core.normalize(el.innerText||el.textContent)).filter(Boolean).join('\n\n');
-    const codes=[...element.querySelectorAll('pre')].filter(pre=>!pre.closest('ms-thought-chunk,[data-thought],.thoughts-container')).map(pre=>core.normalize((pre.querySelector('code')||pre).textContent)).filter(Boolean);
+    const codes=[...element.querySelectorAll('pre')].filter(pre=>!pre.closest('ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps')).map(pre=>core.normalize((pre.querySelector('code')||pre).textContent)).filter(Boolean);
     const detected=getRole(element);
     const record={element,key,index,role:detected==='unknown'?(cached?.role||detected):detected,text:text||cached?.text||'',codes:text?codes:(codes.length?codes:cached?.codes||[])};
     cache.set(key,record);return record;
   }
-  const all=doc=>{watch(doc);return [...doc.querySelectorAll('ms-chat-turn')].map(read);};
+  // Lượt Thinking kiểu mới (lượt riêng, ms-agent-activity-steps) không phải lời truyện: bỏ khỏi danh sách lượt.
+  const laLuotNghi=t=>t.matches?.('.thought-activity-host')||!!t.querySelector('ms-agent-activity-steps,.thought-activity-host');
+  const all=doc=>{watch(doc);return [...doc.querySelectorAll('ms-chat-turn')].filter(t=>!laLuotNghi(t)).map(read);};
   async function reveal(record, {check=()=>{},sleep,now=Date.now,timeout=12000,interval=150,need=2}={}) {
     let current=read(record.element,record.index);
     if(current.text)return current;
