@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.9.0
+// @version      1.9.1
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -756,6 +756,10 @@
   const KV_BAN = 'hoang_nam-1/';   // đổi khi đổi model để tải lại
   const kv = { trang: 'chua', may: null, hua: null, loi: '', buoc: 12, tienDo: null, daBaoLoi: false };
   let kvPhat = null, phien = 0, ctxAm = null;
+  // ScriptCat đưa cho script một hàm fetch gọi trần sẽ lỗi "Illegal invocation": luôn gọi qua đúng cửa sổ.
+  const cuaSo = (document && document.defaultView) || window;
+  const fetchGoc = (url, opt) => cuaSo.fetch(url, opt);
+  const KV_WASM_URL = 'https://dp-korva.invalid/ort-wasm-simd.wasm';   // địa chỉ giả: file wasm đưa thẳng từ bộ nhớ, không qua mạng
   function moKho() {
     return new Promise((ok, loi) => {
       const r = indexedDB.open('dp-korva', 1);
@@ -767,7 +771,7 @@
   const catTep = (db, k, v) => new Promise((ok, loi) => { const t = db.transaction('tep', 'readwrite'); t.objectStore('tep').put(v, KV_BAN + k); t.oncomplete = () => ok(); t.onerror = () => loi(t.error || new Error('hết chỗ lưu')); t.onabort = () => loi(t.error || new Error('hết chỗ lưu')); });
   async function taiVe(url, kieu, tienDo) {
     try {   // Hugging Face và jsDelivr cho tải thẳng từ trang
-      const r = await fetch(url, { credentials: 'omit' });
+      const r = await fetchGoc(url, { credentials: 'omit' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       if (kieu === 'text') return await r.text();
       const tong = Number(r.headers.get('content-length')) || 0;
@@ -809,11 +813,16 @@
       }
       db.close();
       kv.tienDo = { khoi: true };
-      const wasmUrl = URL.createObjectURL(new Blob([tep.wasm], { type: 'application/wasm' }));
-      tep.wasm = null;
+      const wasmBuf = tep.wasm; tep.wasm = null;
       ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true; ort.env.wasm.proxy = false;
-      ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': wasmUrl, 'ort-wasm.wasm': wasmUrl };
-      const may = await Korva.May.tao(tep, { boTep: true });
+      ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': KV_WASM_URL, 'ort-wasm.wasm': KV_WASM_URL };
+      // Thư viện ONNX tự gọi fetch để lấy file wasm: thay tạm fetch, trả file từ bộ nhớ.
+      const thay = (url, opt) => String(url) === KV_WASM_URL ? Promise.resolve(new Response(wasmBuf, { headers: { 'Content-Type': 'application/wasm' } })) : fetchGoc(url, opt);
+      const noiThay = [window, typeof globalThis !== 'undefined' ? globalThis : null, typeof self !== 'undefined' ? self : null].filter((x, i, a) => x && a.indexOf(x) === i);
+      const cu = noiThay.map(o => { const d = Object.getOwnPropertyDescriptor(o, 'fetch'); try { o.fetch = thay; } catch (e) {} return d; });
+      let may;
+      try { may = await Korva.May.tao(tep, { boTep: true }); }
+      finally { noiThay.forEach((o, i) => { try { if (cu[i]) Object.defineProperty(o, 'fetch', cu[i]); else delete o.fetch; } catch (e) {} }); }
       await may.doc1('Xin chào.', 2, 1.05);                    // chạy nháp cho máy nóng lên
       const t0 = performance.now(), w = await may.doc1('Xin chào các bạn.', 8, 1.05);
       const rtf8 = (performance.now() - t0) / 1000 / Math.max(0.3, w.length / may.sr);
