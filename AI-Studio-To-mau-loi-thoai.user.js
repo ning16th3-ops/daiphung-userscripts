@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.11.0
+// @version      1.11.1
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -608,25 +608,52 @@
     try { const r = m && m.ds[0] && m.ds[0].isConnected ? khoangCua(m) : null; if (r) CSS.highlights.set('dp-doc', new Highlight(r)); else CSS.highlights.delete('dp-doc'); } catch (e) {}
   }
   function boToCau() { if (coHighlight) try { CSS.highlights.delete('dp-doc'); } catch (e) {} }
-  function ketThucDoc() { dangDoc = false; hang = []; viTri = 0; boToCau(); capNhatNut(); }
-  let lotDoc = 0;
-  // Đưa một lượt cả hàng câu từ viTri cho giọng máy: câu sau nối ngay câu trước, khoảng nghỉ ngắn và đều.
-  function docTiep() {
-    if (!dangDoc) return;
-    const lot = ++lotDoc;
-    tts.cancel();
-    if (viTri >= hang.length) { ketThucDoc(); return; }
+  function ketThucDoc() { dangDoc = false; hang = []; viTri = 0; hetGac(); boToCau(); capNhatNut(); }
+  // Android hay làm giọng máy kẹt (nhất là sau khi chuyển app rồi quay lại): mỗi lần chỉ xếp sẵn vài câu,
+  // huỷ xong chờ một chút mới đọc, và có người gác: quá lâu không thấy câu nào bắt đầu hay xong thì tự đọc lại câu đó.
+  const CUA_SO = 3;
+  let lotDoc = 0, daXep = 0, henGac = 0, henBatDau = 0, lanGo = 0;
+  function hetGac() { clearTimeout(henGac); clearTimeout(henBatDau); henGac = henBatDau = 0; }
+  function gacCua(lot) {
+    clearTimeout(henGac);
+    const m = hang[viTri];
+    if (!m) return;
+    henGac = setTimeout(() => {
+      if (lot !== lotDoc || !dangDoc) return;
+      if (++lanGo > 2) { lanGo = 0; dangDoc = false; lotDoc++; hetGac(); try { tts.cancel(); } catch (e) {} capNhatNut(); baoNhanh('Giọng đọc bị treo. Bấm ▶ để đọc tiếp.'); return; }
+      docTiep();
+    }, 8000 + m.t.length * 120 / (cfg.tocDo || 1));
+  }
+  function xepThem(lot) {
     const g = chonGiong(), cuoi = hang.length - 1;
-    for (let i = viTri; i <= cuoi; i++) {
-      const m = hang[i], u = new SpeechSynthesisUtterance(m.t);
+    while (daXep <= cuoi && daXep < viTri + CUA_SO) {
+      const i = daXep++, m = hang[i], u = new SpeechSynthesisUtterance(m.t);
       if (g) { u.voice = g; u.lang = g.lang; } else u.lang = 'vi-VN';
       u.rate = cfg.tocDo;
       u.pitch = m.thoai ? cfg.caoThoai : 1;
-      u.onstart = () => { if (lot === lotDoc && dangDoc) { viTri = i; toCauDoc(m); } };
-      u.onend = () => { if (lot !== lotDoc || !dangDoc) return; if (i === cuoi) ketThucDoc(); else if (viTri <= i) viTri = i + 1; };
-      u.onerror = e => { if (lot !== lotDoc || !dangDoc || (e && (e.error === 'interrupted' || e.error === 'canceled'))) return; if (i === cuoi) ketThucDoc(); };
+      const xong = () => { if (i === cuoi) { ketThucDoc(); return; } if (viTri <= i) viTri = i + 1; lanGo = 0; xepThem(lot); gacCua(lot); };
+      u.onstart = () => { if (lot === lotDoc && dangDoc) { viTri = i; lanGo = 0; toCauDoc(m); gacCua(lot); } };
+      u.onend = () => { if (lot === lotDoc && dangDoc) xong(); };
+      u.onerror = e => { if (lot !== lotDoc || !dangDoc || (e && (e.error === 'interrupted' || e.error === 'canceled'))) return; xong(); };
       tts.speak(u);
     }
+  }
+  // Đọc từ câu viTri: câu sau nối ngay câu trước, khoảng nghỉ ngắn và đều.
+  function docTiep() {
+    if (!dangDoc) return;
+    const lot = ++lotDoc;
+    hetGac();
+    if (viTri >= hang.length) { ketThucDoc(); return; }
+    let ban = false;
+    try { ban = !!(tts.speaking || tts.pending || tts.paused); } catch (e) {}
+    if (ban) tts.cancel();
+    daXep = viTri;
+    const bat = () => {
+      if (lot !== lotDoc || !dangDoc) return;
+      try { if (tts.paused) tts.resume(); } catch (e) {}
+      xepThem(lot); gacCua(lot);
+    };
+    if (ban) henBatDau = setTimeout(bat, 120); else bat();
   }
   // diem = { khoi, vt }: bắt đầu từ câu chứa chỗ chạm; không có thì từ đầu lượt.
   function batDauDoc(g, diem) {
@@ -640,16 +667,16 @@
       if (i < 0) return;
       viTri = i;
     }
-    dangDoc = true; docTiep(); capNhatNut();
+    dangDoc = true; lanGo = 0; docTiep(); capNhatNut();
   }
   function bamDoc() {
     if (!tts) return;
-    if (dangDoc) { dangDoc = false; lotDoc++; tts.cancel(); capNhatNut(); return; }      // tạm dừng: giữ câu đang đọc
-    if (hang.length && viTri < hang.length) { dangDoc = true; docTiep(); capNhatNut(); return; } // đọc tiếp từ câu đó
+    if (dangDoc) { dangDoc = false; lotDoc++; hetGac(); tts.cancel(); capNhatNut(); return; }      // tạm dừng: giữ câu đang đọc
+    if (hang.length && viTri < hang.length) { dangDoc = true; lanGo = 0; docTiep(); capNhatNut(); return; } // đọc tiếp từ câu đó
     choChon = !choChon; capNhatNut();                                          // chờ người chơi chạm vào một câu
     if (choChon) baoNhanh('Chạm vào câu muốn nghe. Bấm 👆 lần nữa để thôi.');
   }
-  function dungDoc() { dangDoc = false; choChon = false; lotDoc++; hang = []; viTri = 0; if (tts) tts.cancel(); boToCau(); capNhatNut(); }
+  function dungDoc() { dangDoc = false; choChon = false; lotDoc++; hang = []; viTri = 0; hetGac(); if (tts) tts.cancel(); boToCau(); capNhatNut(); }
 
   let oBao = null, henBao = 0;
   function baoNhanh(chu) {
@@ -887,6 +914,16 @@
   } catch (e) {} // trạng thái Ký ức nằm trong vùng riêng của nó, phải hỏi định kỳ
   if (tts && tts.addEventListener) tts.addEventListener('voiceschanged', () => {});
   window.addEventListener('beforeunload', () => { try { tts && tts.cancel(); } catch (e) {} });
+  // Quay lại app giữa lúc đang đọc: giọng máy đã im thì đọc lại từ câu đang dở; còn kẹt kiểu khác thì người gác lo.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !dangDoc || !tts) return;
+    setTimeout(() => {
+      if (!dangDoc) return;
+      let im = false;
+      try { im = !tts.speaking && !tts.pending; if (tts.paused) tts.resume(); } catch (e) {}
+      if (im) docTiep(); else gacCua(lotDoc);
+    }, 500);
+  });
   // Bản 1.9–1.10 có giọng AI tải model về máy (vài trăm MB): đã bỏ, xoá một lần cho nhẹ máy.
   if (!doc('daxoagiongai', false)) { try { if (window.indexedDB) indexedDB.deleteDatabase('dp-korva'); } catch (e) {} ghi('daxoagiongai', true); }
 
