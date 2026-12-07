@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.11.3
+// @version      1.11.4
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -841,6 +841,24 @@
       h.appendChild(so); };
     oSo('Nửa sau từ: nhạt (0.3) – rõ (0.9)', 0.3, 0.9, 0.02, cfg.nhat, v => { cfg.nhat = v; ghi('nhat', v); henQuet(); });
     oSo('Tốc độ đọc (0.5 – 2)', 0.5, 2, 0.05, cfg.tocDo, v => { cfg.tocDo = v; ghi('tocdo', v); });
+    { // chọn giọng đọc ngay trong bảng (danh sách giọng có thể tải chậm: nạp lại khi trình duyệt báo có giọng)
+      const h = document.createElement('div'); h.style.cssText = 'margin:5px 0;';
+      const nhan = document.createElement('div'); nhan.textContent = 'Giọng đọc';
+      const chon = document.createElement('select');
+      chon.style.cssText = 'width:100%;margin-top:3px;padding:3px 4px;border-radius:4px;border:1px solid rgba(128,128,128,.6);background:#222;color:#fff;font-size:13px;';
+      const tenGon = n => String(n).replace(/^Microsoft\s+/i, '').replace(/\s*-\s*Vietnamese\s*\(Vietnam\)\s*$/i, '').replace(/\s*\((Natural)\)/i, '');
+      const nap = () => {
+        const ds = giongViet(), dang = chonGiong();
+        chon.textContent = '';
+        if (!ds.length) { const op = document.createElement('option'); op.textContent = tts ? 'Chưa có giọng tiếng Việt' : 'Trình duyệt không đọc được'; chon.appendChild(op); chon.disabled = true; return; }
+        chon.disabled = false;
+        for (const g of ds) { const op = document.createElement('option'); op.value = g.name; op.textContent = tenGon(g.name) + (g.localService ? ' · trong máy' : ' · cần mạng'); if (dang && g.name === dang.name) op.selected = true; chon.appendChild(op); }
+      };
+      chon.addEventListener('change', () => { if (chon.value) { cfg.giong = chon.value; ghi('giong', chon.value); } });
+      nap();
+      if (tts && tts.addEventListener) { const khiCo = () => { if (chon.isConnected) nap(); else tts.removeEventListener('voiceschanged', khiCo); }; tts.addEventListener('voiceschanged', khiCo); }
+      h.append(nhan, chon); bang.appendChild(h);
+    }
 
     const o = (chu, khoa, luu, sau) => { const h = dongCaiDat(chu); const c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!cfg[khoa]; c.addEventListener('change', () => { cfg[khoa] = c.checked; ghi(luu, cfg[khoa]); if (sau) sau(); henQuet(); }); h.appendChild(c); };
     o('Tô màu lời thoại', 'mau', 'bat');
