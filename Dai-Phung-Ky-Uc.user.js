@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Đại Phụng · Ký ức chuyển chat
 // @namespace    local.daiphung.memory
-// @version      1.0.9
+// @version      1.0.10
 // @description  Bản cho ván Đại Phụng Đả Canh Nhân, làm lại từ Thương Minh · Ký ức 3.10.3; khớp prompt GM từ v87. Chuyển chat 2.2 (SAVE BLOCK + hồ sơ, KHÔI PHỤC TIẾN TRÌNH): ngày D, Bảng Nhiệm vụ, /xet, gói canon và phụ lục. Tự nén hồ sơ NPC vắng mặt lâu. Giữ màn hình sáng khi chuẩn bị chuyển chat. GM SECRET chỉ tiếng Trung. Không gọi API riêng.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
@@ -95,7 +95,7 @@ NGUỒN VÀ ĐỘ CHÍNH XÁC
 - /save mới nhất là nguồn cho chỉ số hiện tại: tu vi và tiến độ, tiền, vật phẩm, Tạo Hóa Đan, thương tích, ngày D và gói canon đang dùng, Nhiệm vụ đang mở, 【暗记】 với các tuyến 线 đang mở. Chỉ giới hạn việc tính lại CHỈ SỐ; vẫn phải đọc lịch sử để lấy nhân quả, tri thức NPC và luật đã chỉnh.
 - Chỉnh đốn /gm hoặc /ooc mới hơn dữ kiện được ưu tiên; lượt đã được /ooc viết lại thì chỉ tính bản viết lại. Hồ sơ cũ giữ những dữ kiện chưa bị thay thế; không phục hồi đồ đã tiêu, nhiệm vụ đã xong hoặc người đã chết. Không biến dự định thành việc đã làm.
 - Chỉ ghi điều đã xác lập TRONG VÁN; ghi rõ tin đồn, suy đoán và KHÔNG RÕ. Không chép nội dung 【原著骨架】 hay file phụ lục vào hồ sơ, vì chat mới sẽ nạp lại các file đó; chỉ ghi chỗ ván đã lệch khỏi canon. Bí mật chưa được nhân vật tiếp cận nằm riêng ở GM SECRET, không lộ vào lời thoại hay tri thức NPC. Riêng nội dung [PHỤ LỤC - GM SECRET] bắt buộc viết hoàn toàn bằng tiếng Trung (chữ Hán), kể cả khi nguồn cũ dùng tiếng Việt.
-- Trả lời của /xet, /qs, /nv, /gm là ngoài lượt, KHÔNG phải sự kiện. Các hướng đi của /xet, nhiệm vụ trong Bảng Nhiệm vụ chưa làm và các gợi ý cuối lượt (nếu chat cũ còn) là HÀNH ĐỘNG CHƯA XẢY RA.
+- Trả lời của /xet, /qs, /nv, /gm là ngoài lượt, KHÔNG phải sự kiện. Các hướng đi của /xet, nhiệm vụ trong Bảng Nhiệm vụ chưa làm và dòng 💡 Gợi ý cuối lượt (chat cũ: danh sách gợi ý 1-2-3) là HÀNH ĐỘNG CHƯA XẢY RA.
 
 GIẢM TRÙNG, GIỮ ĐIỀU QUAN TRỌNG
 - Mỗi dữ kiện có một chỗ chính trong gói chuyển chat. Chỉ số, tiền, hành trang, Tạo Hóa Đan, Nhiệm vụ đang mở và các tuyến 线 (【暗记】) đã đủ trong /save thì KHÔNG chép lại ở hồ sơ. Khi cần nói về hệ quả, dùng tên ngắn và tham chiếu /save.
@@ -179,9 +179,10 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     const body = normalize(sectionText).replace(/^\[PHỤ LỤC\s*-\s*GM SECRET\][^\n]*\n?/iu, '');
     return /[\u3400-\u9fff]/u.test(body) && !/[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/u.test(body);
   }
-  // Loại bộ gợi ý 2-5 hành động nằm ngay trước Mini-Status; không động tới danh sách khác.
+  // Loại gợi ý chưa chọn: dòng 💡 Gợi ý (GM từ v125) và bộ gợi ý 2-5 hành động nằm ngay trước Mini-Status (bản cũ); không động tới danh sách khác.
   function stripUnchosenSuggestions(text) {
     const lines = String(text || '').split('\n'), remove = new Set();
+    lines.forEach((line, i) => { if (/^\s*(?:\*{1,2})?💡/u.test(line)) remove.add(i); });
     const next = at => { while (at < lines.length && !lines[at].trim()) at++; return at; };
     const numbered = (at, number) => new RegExp('^\\s*(?:[-*]\\s*)?' + number + '[.)]\\s+\\S').test(lines[at] || '');
     for (let i = 0; i < lines.length; i++) {
