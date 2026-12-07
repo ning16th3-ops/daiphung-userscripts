@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AI Studio · Tự dọn Thinking
 // @namespace    local.aistudio.thinking-cleaner
-// @version      1.1.1
-// @description  Xoá mục Thinking riêng bằng lệnh Delete gốc sau khi câu trả lời hoàn tất. Có bản sao cục bộ. 1.1.0: nhận diện khung Thought mới của AI Studio (12/2026).
+// @version      1.2.0
+// @description  Xoá mục Thinking riêng bằng lệnh Delete gốc sau khi câu trả lời hoàn tất. Có bản sao cục bộ. 1.1.0: nhận diện khung Thought mới của AI Studio (12/2026). 1.2.0: đổi model hoặc mở chat thì tự chọn mức thinking cao nhất.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-Tu-don-Thinking.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-Tu-don-Thinking.user.js
 // @homepageURL  https://github.com/ning16th3-ops/daiphung-userscripts
@@ -274,4 +274,80 @@
     });
   }
   setInterval(tick, 1000);
+
+  // ---- 1.2.0: đổi model hoặc mở chat thì tự chọn mức Thinking level cao nhất (mục cuối của danh sách) ----
+  // Màn hẹp (điện thoại) bảng Run settings bị giấu: tự mở bảng, chỉnh, rồi đóng lại. Chỉ chỉnh lúc đổi model/mở chat, người chơi tự hạ mức sau đó thì để yên.
+  if (state.maxThink === undefined) state.maxThink = true;
+  const RS = 'ms-run-settings';
+  let thinkBusy = false, thinkKey = '', thinkModel = '', thinkSeen = 0, toast = null, toastTimer = 0;
+  const toggleRS = () => document.querySelector('button[aria-label="Toggle run settings panel"]');
+  const rsOpen = () => { const rs = document.querySelector(RS); return rs && visible(rs) ? rs : null; };
+  const modelOf = rs => normalize(rs?.querySelector('ms-model-selector [data-test-id="model-name"]')?.textContent);
+  const chatKey = () => location.pathname + location.search;
+  function notify(text) {
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:64px;z-index:2147483000;padding:6px 12px;border-radius:14px;background:rgba(28,28,30,.92);color:#fff;font:12px/1.4 system-ui,sans-serif;pointer-events:none;';
+      document.body.append(toast);
+    }
+    toast.textContent = text; toast.style.display = '';
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 2500);
+  }
+  const closeOverlay = () => { document.querySelector('.cdk-overlay-backdrop')?.click(); };
+  async function setMaxThinking() {
+    if (thinkBusy) return;
+    thinkBusy = true;
+    let opened = false;
+    try {
+      let rs = rsOpen();
+      if (!rs) {
+        const t = toggleRS(); if (!t) return;
+        t.click(); opened = true;
+        for (let i = 0; i < 25 && !(rs = rsOpen()); i++) await sleep(100);
+        if (!rs) return;
+        await sleep(300);
+      }
+      thinkKey = chatKey(); thinkModel = modelOf(rs);
+      const select = rs.querySelector('mat-select[aria-label="Thinking Level"]');
+      if (!select || select.getAttribute('aria-disabled') === 'true') return;   // model không có mức thinking
+      select.click();
+      let options = [];
+      for (let i = 0; i < 20 && !(options = [...document.querySelectorAll('mat-option')]).length; i++) await sleep(100);
+      const top = options.filter(o => o.getAttribute('aria-disabled') !== 'true').at(-1);
+      if (!top || top.getAttribute('aria-selected') === 'true') { closeOverlay(); return; }
+      const name = normalize(top.textContent);
+      top.click(); await sleep(300);
+      if (document.querySelector('mat-option')) closeOverlay();
+      notify('Thinking: ' + name);
+    } catch (e) {}
+    finally {
+      if (opened) { await sleep(250); const t = toggleRS(); if (t && rsOpen()) t.click(); }
+      thinkBusy = false;
+    }
+  }
+  function watchThinking() {
+    if (!state.maxThink || thinkBusy || running || document.hidden) return;
+    const rs = rsOpen();
+    if (rs) {   // bảng đang mở (màn rộng): đổi model hay đổi chat thì chỉnh ngay
+      const id = modelOf(rs);
+      if (id && (id !== thinkModel || chatKey() !== thinkKey)) setMaxThinking();
+      return;
+    }
+    const key = chatKey();
+    if (key === thinkKey) return;
+    // Chat mới vừa gửi lượt đầu thì AI Studio đổi địa chỉ sang chat đã lưu: cùng model, không cần mở bảng lại.
+    if (/\/prompts\/new_chat/.test(thinkKey) && !/new_chat/.test(key) && thinkModel) { thinkKey = key; return; }
+    if (!toggleRS() || !idle() || hasDraft() || uiOccupied() || Date.now() - lastHuman < 1500) { thinkSeen = 0; return; }
+    if (++thinkSeen < 2) return;   // chờ trang ổn định
+    thinkSeen = 0; setMaxThinking();
+  }
+  // Chọn model trong bảng chọn model: màn hẹp thì bảng Run settings tự đóng, phải mở lại để chỉnh.
+  document.addEventListener('click', e => {
+    if (e.isTrusted && e.target?.closest?.('ms-sliding-right-panel[title="Model selection"]')) setTimeout(() => { thinkKey = ''; thinkModel = ''; }, 800);
+  }, true);
+  setInterval(watchThinking, 1000);
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Bật tự chọn thinking cao nhất', () => { state.maxThink = true; thinkKey = ''; thinkModel = ''; save(); notify('Tự chọn thinking cao nhất: bật'); });
+    GM_registerMenuCommand('Tắt tự chọn thinking cao nhất', () => { state.maxThink = false; save(); notify('Tự chọn thinking cao nhất: tắt'); });
+  }
 })();
