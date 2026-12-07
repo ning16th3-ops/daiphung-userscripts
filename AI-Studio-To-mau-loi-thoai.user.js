@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.11.4
+// @version      1.11.5
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -321,7 +321,8 @@
     try { datCss(css.join('\n')); } catch (e) {}
   }
 
-  const BO_QUA = 'pre,code,textarea,input,button,mat-icon,.mat-icon,ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps,.thought-activity-host,ms-prompt-box,[contenteditable="true"]';
+  // mat-expansion-panel-header: thanh tiêu đề khung code (từ 12/2026 biểu tượng "code" và nhãn "text" là chữ thường, không còn mat-icon)
+  const BO_QUA = 'pre,code,textarea,input,button,mat-icon,.mat-icon,mat-expansion-panel-header,ms-thought-chunk,[data-thought],.thoughts-container,ms-agent-activity-steps,.thought-activity-host,ms-prompt-box,[contenteditable="true"]';
   const KHOI = 'p,li,blockquote,h1,h2,h3,h4,h5,h6,td,th,dd,dt';
 
   const laModel = turn => !turn.querySelector('.chat-turn-container.user,[data-turn-role="User"],[data-turn-role="user"]');
@@ -337,13 +338,15 @@
   }
 
   // Gom các nút chữ của một lượt theo khối (đoạn văn).
-  function khoiCuaLuot(g, boQuaThem) {
+  // Bảng nhiệm vụ GM in trong khung code: chỉ phần đọc thành tiếng mới lấy (docNV), tô màu và chạm chữ vẫn bỏ qua khung code.
+  const laBangNV = p => { const pre = p.closest('pre'); return !!pre && !p.closest('mat-expansion-panel-header,button') && /NHIỆM VỤ/.test(pre.textContent || ''); };
+  function khoiCuaLuot(g, boQuaThem, docNV) {
     const theoKhoi = new Map();
     for (const goc of phanChu(g)) {   // chỉ đi trong phần chữ của lượt, không đụng nút bấm và nhãn của trang
       const tw = document.createTreeWalker(goc, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
           const p = node.parentElement;
-          if (!p || p.closest(BO_QUA)) return NodeFilter.FILTER_REJECT;
+          if (!p || (p.closest(BO_QUA) && !(docNV && laBangNV(p)))) return NodeFilter.FILTER_REJECT;
           if (boQuaThem && p.closest(boQuaThem)) return NodeFilter.FILTER_REJECT;
           return NodeFilter.FILTER_ACCEPT;
         }
@@ -584,12 +587,18 @@
     }
     return kq;
   }
+  const boBieuTuong = t => String(t).replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\uFE0F\u200D\u20E3]/gu, ' ');   // giọng máy hay đọc tên biểu tượng (📋 → "clipboard")
   function dungHang(g) {
     const kq = [], gop = cfg.caoThoai === 1;
-    for (const [khoi, ds] of khoiCuaLuot(g, '[data-dp-an],[data-dp-kem]')) {
+    for (const [khoi, ds] of khoiCuaLuot(g, '[data-dp-an],[data-dp-kem]', true)) {
       const text = ds.map(n => n.nodeValue || '').join('');
+      if (khoi.closest && khoi.closest('pre')) {   // bảng nhiệm vụ: mỗi dòng một câu
+        const re = /[^\n]+/g; let m;
+        while ((m = re.exec(text))) { const t = boBieuTuong(m[0]).replace(/\s+/g, ' ').trim(); if (/[\p{L}\p{N}]/u.test(t)) kq.push({ t, thoai: false, khoi, ds, a: m.index, b: m.index + m[0].length }); }
+        continue;
+      }
       if (laDauSo(text) || laChuHan(text) || text.trim().startsWith('[☯')) continue;
-      for (const c of chiaCau(text, gop)) kq.push({ t: text.slice(c.a, c.b).replace(/\s+/g, ' ').trim(), thoai: c.thoai, khoi, ds, a: c.a, b: c.b });
+      for (const c of chiaCau(text, gop)) { const t = boBieuTuong(text.slice(c.a, c.b)).replace(/\s+/g, ' ').trim(); if (t) kq.push({ t, thoai: c.thoai, khoi, ds, a: c.a, b: c.b }); }
     }
     return kq;
   }
