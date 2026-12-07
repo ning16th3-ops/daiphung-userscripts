@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AI Studio · Tô màu lời thoại
 // @namespace    local.aistudio.quote-color
-// @version      1.11.2
+// @version      1.11.3
 // @description  Tiện ích cho ván nhập vai trên AI Studio: tô màu lời thoại trong ngoặc kép, nhấn nửa đầu mỗi từ, ẩn sổ GM chữ Hán, đọc thành tiếng, kèm số gieo thật vào tin gửi đi, chế độ nhẹ cho chat dài, chạm tên để xem lại, giữ bản cũ khi gen lại, nút 📋 xem nhiệm vụ đang mở. Mỗi tính năng bật/tắt riêng trong menu.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-To-mau-loi-thoai.user.js
@@ -526,7 +526,7 @@
 
   // ---- đọc thành tiếng
   const tts = window.speechSynthesis;
-  let hang = [], viTri = 0, dangDoc = false, choChon = false, nutDoc = null, nutDung = null, nutKyUc = null, khung = null, nutNV = null, khungNV = null;
+  let hang = [], viTri = 0, dangDoc = false, nutDoc = null, nutDung = null, nutKyUc = null, khung = null, nutNV = null, khungNV = null;
 
   function giongViet() {
     const ds = (tts ? tts.getVoices() : []).filter(v => /^vi/i.test(v.lang));
@@ -548,7 +548,7 @@
   }
   function capNhatNut() {
     if (!nutDoc) return;
-    nutDoc.textContent = dangDoc ? '⏸' : (hang.length && viTri < hang.length ? '▶' : (choChon ? '👆' : '🔊'));
+    nutDoc.textContent = dangDoc ? '⏸' : (hang.length && viTri < hang.length ? '▶' : '🔊');
     nutDung.hidden = !(hang.length && viTri < hang.length);
   }
   // Chia chữ một khối thành các câu để đọc; a, b là vị trí trong chữ của khối (để tô câu đang đọc và chọn chỗ đọc).
@@ -655,13 +655,28 @@
     };
     if (ban) henBatDau = setTimeout(bat, 120); else bat();
   }
-  // diem = { khoi, vt }: bắt đầu từ câu chứa chỗ chạm; không có thì từ đầu lượt.
+  // Câu đầu tiên còn thấy trên màn hình (bỏ phần bị thanh trên che); không đo được thì câu đầu lượt.
+  function cauDauManHinh() {
+    const tren = 56, cao = window.innerHeight || 800;
+    for (let i = 0; i < hang.length; i++) {
+      const m = hang[i];
+      let r = null;
+      try { const k = khoangCua(m); if (k && k.getBoundingClientRect) r = k.getBoundingClientRect(); } catch (e) {}
+      if (!r || (!r.width && !r.height)) { try { r = m.khoi.getBoundingClientRect(); } catch (e) { r = null; } }
+      if (!r) continue;
+      if (r.top >= cao) return i;          // chưa tới chỗ đang xem: lượt nằm dưới màn hình
+      if (r.bottom > tren) return i;
+    }
+    return 0;
+  }
+  // diem = { khoi, vt }: bắt đầu từ câu chứa chỗ chạm; diem = 'manhinh': từ câu đầu đang thấy; không có thì từ đầu lượt.
   function batDauDoc(g, diem) {
     g = g || luotDeDoc();
     if (!g) return;
     hang = dungHang(g); viTri = 0;
     if (!hang.length) return;
-    if (diem && diem.khoi) {
+    if (diem === 'manhinh') viTri = cauDauManHinh();
+    else if (diem && diem.khoi) {
       let i = hang.findIndex(m => m.khoi === diem.khoi && (diem.vt == null || diem.vt < m.b));
       if (i < 0) i = hang.findIndex(m => m.khoi !== diem.khoi && (diem.khoi.compareDocumentPosition(m.khoi) & Node.DOCUMENT_POSITION_FOLLOWING));
       if (i < 0) return;
@@ -673,10 +688,9 @@
     if (!tts) return;
     if (dangDoc) { dangDoc = false; lotDoc++; hetGac(); tts.cancel(); capNhatNut(); return; }      // tạm dừng: giữ câu đang đọc
     if (hang.length && viTri < hang.length) { dangDoc = true; lanGo = 0; docTiep(); capNhatNut(); return; } // đọc tiếp từ câu đó
-    choChon = !choChon; capNhatNut();                                          // chờ người chơi chạm vào một câu
-    if (choChon) baoNhanh('Chạm vào câu muốn nghe. Bấm 👆 lần nữa để thôi.');
+    batDauDoc(null, 'manhinh');                                                // đọc ngay từ câu đầu đang thấy
   }
-  function dungDoc() { dangDoc = false; choChon = false; lotDoc++; hang = []; viTri = 0; hetGac(); if (tts) tts.cancel(); boToCau(); capNhatNut(); }
+  function dungDoc() { dangDoc = false; lotDoc++; hang = []; viTri = 0; hetGac(); if (tts) tts.cancel(); boToCau(); capNhatNut(); }
 
   let oBao = null, henBao = 0;
   function baoNhanh(chu) {
@@ -688,7 +702,7 @@
     oBao.textContent = chu; oBao.style.display = '';
     clearTimeout(henBao); henBao = setTimeout(() => { if (oBao) oBao.style.display = 'none'; }, 3500);
   }
-  // Chọn chỗ bắt đầu đọc: sau khi bấm 👆, hoặc lúc đang đọc / đang tạm dừng, chạm vào câu nào trong lượt của GM thì đọc từ câu đó.
+  // Chọn chỗ đọc: lúc đang đọc / đang tạm dừng, chạm vào câu nào trong lượt của GM thì đọc từ câu đó.
   function diemTuCham(d, t) {
     if (d && d.node && d.node.nodeType === 3 && d.node.parentElement) {
       const khoi = d.node.parentElement.closest(KHOI) || d.node.parentElement;
@@ -704,7 +718,7 @@
   }
   document.addEventListener('click', e => {
     if (!cfg.doc || !tts) return;
-    if (!(choChon || dangDoc || (hang.length && viTri < hang.length))) return;
+    if (!(dangDoc || (hang.length && viTri < hang.length))) return;
     const t = e.target;
     if (!t || !t.closest || (khung && khung.contains(t)) || (lopNut && lopNut.contains(t)) || (bang && bang.contains(t))) return;
     if ((typeof khungTen !== 'undefined' && khungTen && khungTen.contains(t)) || (khungNV && khungNV.contains(t)) || (typeof khungBan !== 'undefined' && khungBan && khungBan.contains(t))) return;
@@ -712,7 +726,7 @@
     if (!luot || !laModel(luot) || t.closest(BO_QUA) || t.closest('button,a,[data-dp-an]')) return;
     if (window.getSelection && String(window.getSelection())) return;   // đang bôi chữ
     const d = diemCham(e.clientX, e.clientY);
-    if (!choChon && chamTrungTen(d)) return;   // chạm vào tên riêng thì vẫn mở bảng xem lại tên
+    if (chamTrungTen(d)) return;   // chạm vào tên riêng thì vẫn mở bảng xem lại tên
     e.preventDefault(); e.stopPropagation();
     const diem = diemTuCham(d, t);
     dungDoc();
