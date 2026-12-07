@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AI Studio · Tự dọn Thinking
 // @namespace    local.aistudio.thinking-cleaner
-// @version      1.2.0
-// @description  Xoá mục Thinking riêng bằng lệnh Delete gốc sau khi câu trả lời hoàn tất. Có bản sao cục bộ. 1.1.0: nhận diện khung Thought mới của AI Studio (12/2026). 1.2.0: đổi model hoặc mở chat thì tự chọn mức thinking cao nhất.
+// @version      1.2.1
+// @description  Xoá mục Thinking riêng bằng lệnh Delete gốc sau khi câu trả lời hoàn tất. Có bản sao cục bộ. 1.1.0: nhận diện khung Thought mới của AI Studio (12/2026). 1.2.0: đổi model hoặc mở chat thì tự chọn mức thinking (1.2.1: High; model không có High thì mức cao nhất).
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-Tu-don-Thinking.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/AI-Studio-Tu-don-Thinking.user.js
 // @homepageURL  https://github.com/ning16th3-ops/daiphung-userscripts
@@ -275,7 +275,7 @@
   }
   setInterval(tick, 1000);
 
-  // ---- 1.2.0: đổi model hoặc mở chat thì tự chọn mức Thinking level cao nhất (mục cuối của danh sách) ----
+  // ---- 1.2.0: đổi model hoặc mở chat thì tự chọn Thinking level. 1.2.1: chọn High; model không có mức High thì chọn mục cuối (cao nhất) ----
   // Màn hẹp (điện thoại) bảng Run settings bị giấu: tự mở bảng, chỉnh, rồi đóng lại. Chỉ chỉnh lúc đổi model/mở chat, người chơi tự hạ mức sau đó thì để yên.
   if (state.maxThink === undefined) state.maxThink = true;
   const RS = 'ms-run-settings';
@@ -313,7 +313,8 @@
       select.click();
       let options = [];
       for (let i = 0; i < 20 && !(options = [...document.querySelectorAll('mat-option')]).length; i++) await sleep(100);
-      const top = options.filter(o => o.getAttribute('aria-disabled') !== 'true').at(-1);
+      const usable = options.filter(o => o.getAttribute('aria-disabled') !== 'true');
+      const top = usable.find(o => /^high$/i.test(normalize(o.textContent))) || usable.at(-1);
       if (!top || top.getAttribute('aria-selected') === 'true') { closeOverlay(); return; }
       const name = normalize(top.textContent);
       top.click(); await sleep(300);
@@ -347,7 +348,7 @@
   }, true);
   setInterval(watchThinking, 1000);
   if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('Bật tự chọn thinking cao nhất', () => { state.maxThink = true; thinkKey = ''; thinkModel = ''; save(); notify('Tự chọn thinking cao nhất: bật'); });
-    GM_registerMenuCommand('Tắt tự chọn thinking cao nhất', () => { state.maxThink = false; save(); notify('Tự chọn thinking cao nhất: tắt'); });
+    GM_registerMenuCommand('Bật tự chọn thinking High', () => { state.maxThink = true; thinkKey = ''; thinkModel = ''; save(); notify('Tự chọn thinking High: bật'); });
+    GM_registerMenuCommand('Tắt tự chọn thinking High', () => { state.maxThink = false; save(); notify('Tự chọn thinking High: tắt'); });
   }
 })();
