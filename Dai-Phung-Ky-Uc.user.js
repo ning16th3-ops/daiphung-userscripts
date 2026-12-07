@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Đại Phụng · Ký ức chuyển chat
 // @namespace    local.daiphung.memory
-// @version      1.0.10
+// @version      1.0.11
 // @description  Bản cho ván Đại Phụng Đả Canh Nhân, làm lại từ Thương Minh · Ký ức 3.10.3; khớp prompt GM từ v87. Chuyển chat 2.2 (SAVE BLOCK + hồ sơ, KHÔI PHỤC TIẾN TRÌNH): ngày D, Bảng Nhiệm vụ, /xet, gói canon và phụ lục. Tự nén hồ sơ NPC vắng mặt lâu. Giữ màn hình sáng khi chuẩn bị chuyển chat. GM SECRET chỉ tiếng Trung. Không gọi API riêng.
 // @updateURL    https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
 // @downloadURL  https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/Dai-Phung-Ky-Uc.user.js
@@ -180,6 +180,12 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
     return /[\u3400-\u9fff]/u.test(body) && !/[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/u.test(body);
   }
   // Loại gợi ý chưa chọn: dòng 💡 Gợi ý (GM từ v125) và bộ gợi ý 2-5 hành động nằm ngay trước Mini-Status (bản cũ); không động tới danh sách khác.
+  // Điểm danh NPC có mặt: bỏ khối 【暗记】 (bản cũ 【GM笔记】, nhắc tên cả NPC không ở trong cảnh) và dòng Mini-Status; chỉ tính tên trong lời kể, lời thoại.
+  function stripPresenceNoise(text) {
+    return String(text || '')
+      .replace(/【(?:暗记|GM笔记)】[\s\S]*?(?=\n[ \t>*`]*(?:🔁|💡|\[☯)|$)/gu, '')
+      .replace(/^[ \t>*`]*\[☯.*$/gmu, '');
+  }
   function stripUnchosenSuggestions(text) {
     const lines = String(text || '').split('\n'), remove = new Set();
     lines.forEach((line, i) => { if (/^\s*(?:\*{1,2})?💡/u.test(line)) remove.add(i); });
@@ -452,7 +458,7 @@ Chỉ xuất hồ sơ hoàn chỉnh đủ mục 0–5 và GM SECRET trong một 
       + '\nNếu đủ: status="OK", replacements=[]. Nếu cần sửa: status="FIXED", replacements=[{"section":"2","text":"[2. HỒ SƠ NHÂN VẬT]\\nTOÀN BỘ mục 2 sau sửa, gồm cả dữ kiện không thay đổi","reason":"Lý do ngắn"}]. Mỗi mục sửa tối đa một lần; section là chuỗi 0,1,2,3,4,5 hoặc GM. Mục 0 phải giữ đúng phiên bản ' + job.version + ', Ký ức hợp nhất: CÓ và Quy tắc nén: 2.2. Chỉ thay các mục cần sửa. Nếu thiếu nguồn quan trọng không thể xác minh, status="BLOCKED" và reason rõ ràng, không bịa để hoàn tất. checked phải đủ bảy mã trong mẫu. Không xuất bản nháp hay đoạn truyện.';
   }
 
-  return { normalize, parseTokens, section, version, isDB, isSave, isAdministrative, withRecent, mergeHistory, summaryCommand, recentTurns, packet, readPacket, PARTS, AUDIT_CHECKS, fingerprint, splitSections, validPart, compileParts, parseAudit, validAudit, finishSummary, stageCommand, outputCandidates, parseNpcEntries, planNpcs, hasNpcEntries, partKinds, spec, saveRelationNames, rollcallNames, secretInChinese, stripUnchosenSuggestions };
+  return { normalize, parseTokens, section, version, isDB, isSave, isAdministrative, withRecent, mergeHistory, summaryCommand, recentTurns, packet, readPacket, PARTS, AUDIT_CHECKS, fingerprint, splitSections, validPart, compileParts, parseAudit, validAudit, finishSummary, stageCommand, outputCandidates, parseNpcEntries, planNpcs, hasNpcEntries, partKinds, spec, saveRelationNames, rollcallNames, secretInChinese, stripUnchosenSuggestions, stripPresenceNoise };
 }
 
 function createTMScreenAwake(nav, doc, report = () => {}) {
@@ -873,7 +879,7 @@ const AUTHOR_COMMANDS = {"load":"[LỆNH HỆ THỐNG: KHÔI PHỤC TIẾN TRÌN
       total++;
       const text = core.normalize(t.text);
       if (!text) { empty++; continue; }
-      out.push((t.role === 'model' ? core.stripUnchosenSuggestions(text) : text).replace(/BẢNG TRẠNG THÁI TU TIÊN[\s\S]*?(?:📎[^\n]*|$)/gu, ''));
+      out.push((t.role === 'model' ? core.stripPresenceNoise(core.stripUnchosenSuggestions(text)) : text).replace(/BẢNG TRẠNG THÁI TU TIÊN[\s\S]*?(?:📎[^\n]*|$)/gu, ''));
     }
     return !total || empty > Math.max(2, total * 0.1) ? null : out.join('\n');
   }
