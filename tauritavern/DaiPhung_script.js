@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.39, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.40, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.40: lệnh tóm tắt thêm khối LỜI DẶN (AI gom mọi lời dặn ngoài vai đang rải trong gói); script đưa vào Lưu ý ngoài vai, gói mới không ghi lời dặn ở đâu nữa.
 // 1.39: luật (luat.txt) và canon (canon.json trỏ tới tệp gói) cũng tải từ kho GitHub; không còn đọc Google Doc.
 // 1.38: script đặt ở GitHub (kho daiphung-userscripts, tauritavern/DaiPhung_script.js), thẻ từ 1012a tự tải; mục [5.] của gói không còn chép lời dặn ngoài vai và đính chính (hai danh sách đó công cụ giữ riêng).
 // 1.37: lệnh tóm tắt xuất ba khối, HỒ SƠ NPC viết trước theo dòng cố định (có dòng Tóm lược), các mục chung không viết lại chi tiết từng người; ký ức chung giữ dòng NPC: và dòng Tóm lược, phần còn lại của hồ sơ chỉ gửi khi người đó có mặt hoặc được nhắc.
@@ -152,7 +153,7 @@
      return `[LỆNH HỆ THỐNG: CƠ SỞ DỮ LIỆU THIÊN CƠ — LƯU VÀ TÓM MỘT LẦN]
 Đây là lệnh quản trị của công cụ lưu ký ức: không kể truyện, không tăng Turn, không in Mini-Status, 【暗记】 hay Bảng Nhiệm vụ ngoài SAVE BLOCK. Sau lệnh này lịch sử cũ sẽ bị dọn, chỉ còn gói sắp xuất và vài lượt cuối, nên gói phải tự đủ.
 
-XUẤT ĐÚNG BA KHỐI, theo đúng thứ tự và đúng ba dòng tiêu đề sau, mỗi khối trong một code block, không lời dẫn:
+XUẤT ĐÚNG BỐN KHỐI, theo đúng thứ tự và đúng bốn dòng tiêu đề sau, mỗi khối trong một code block, không lời dẫn:
 
 === HỒ SƠ NPC ===
 Viết khối này TRƯỚC. Mỗi NPC đã tiếp xúc một hồ sơ, gom MỌI điều liên quan tới người đó trong cả ván, theo đúng các dòng sau; dòng nào không có dữ kiện thì ghi KHÔNG RÕ:
@@ -167,8 +168,12 @@ Biết gì: biết gì / KHÔNG biết gì / hiểu sai gì và nguồn (tận m
 Tình trạng: tình trạng và vị trí cuối biết; điểm đã lệch khỏi nguyên tác.
 Dòng NPC: chỉ có tên và tên gọi khác, không viết gì thêm trên dòng đó. Việc dính tới nhiều người ghi chi tiết ở người chính, người kia một dòng nhắc. NPC đã chết hoặc chỉ thoáng qua: dòng NPC: và dòng Tóm lược là đủ. Thái độ thật và ý định giấu kín ghi ở GM SECRET.
 
+=== LỜI DẶN ===
+Mọi điều người chơi đã dặn ngoài vai còn hiệu lực (cách chơi, cách viết, luật riêng của ván), gom từ gói ký ức cũ và lịch sử; mỗi điều một dòng, một câu ngắn, viết tiếng Việt. Bỏ điều đã có ở mục Lưu ý ngoài vai hoặc Đính chính của người chơi trong sổ trí nhớ, bỏ điều đã hết hiệu lực. Không có thì ghi: không
+Lời dặn ngoài vai chỉ ghi ở khối này; SAVE BLOCK và hồ sơ KHÔNG ghi lại ở bất kỳ mục nào (công cụ giữ riêng và gửi kèm mỗi lượt).
+
 === SAVE BLOCK NGUYÊN VĂN ===
-SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Dòng Quan hệ chỉ liệt kê tên dạng Tên Hán-Việt (中文名), mỗi người kèm tối đa 5 từ; chi tiết đã nằm ở khối HỒ SƠ NPC, không ghi lại.
+SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Dòng Quan hệ chỉ liệt kê tên dạng Tên Hán-Việt (中文名), mỗi người kèm tối đa 5 từ; chi tiết đã nằm ở khối HỒ SƠ NPC, không ghi lại. Dòng Lưu ý ngoài vai và thói quen đã giao chỉ ghi thói quen đã giao.
 
 === HỒ SƠ CHUYỂN SINH ===
 Hồ sơ lũy kế, Bản ${version}. ${hasOld ? 'Gộp hồ sơ cũ ở đầu chat với mọi diễn biến sau nó; bản mới thay hoàn toàn bản cũ, dữ kiện cũ chỉ bỏ khi đã bị thay thế hoặc đã khép lại không còn hậu quả.' : 'Lập từ toàn bộ lịch sử ván.'}
@@ -220,7 +225,14 @@ RÀ SOÁT TRƯỚC KHI XUẤT: đối chiếu theo từng NPC, luật chỉnh, l
      const save = plain.slice(mSave.index, iD).replace(/\n[^\n]*HỒ SƠ CHUYỂN SINH[\s\S]*$/u, '').trim();
      let dossier = plain.slice(iD).trim();
      // 1.37: khối HỒ SƠ NPC viết trước được ghép vào cuối mục [2.]; hồ sơ NPC lỡ viết lại trong mục [2.] thì bỏ.
-     const leadLines = plain.slice(0, mSave.index).split(NL1).filter(l => !(l.trim().startsWith('===') && l.trim().endsWith('===')));
+     // 1.40: phần đứng trước SAVE BLOCK chia theo dòng tiêu đề: khối LỜI DẶN và khối HỒ SƠ NPC.
+     let sect = ''; const leadLines = [], danLines = [];
+     for (const l of plain.slice(0, mSave.index).split(NL1)) {
+       const h = l.trim().match(/^===\s*(.+?)\s*===$/u);
+       if (h) { sect = /LỜI DẶN/u.test(h[1]) ? 'dan' : ''; continue; }
+       (sect === 'dan' ? danLines : leadLines).push(l);
+     }
+     const notes = danLines.map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)])\s*/u, '').trim()).filter(t => t.length >= 8 && !/^(không( có)?|chưa có|无)[.。]?$/iu.test(t));
      const k0 = leadLines.findIndex(l => NPC_HEAD.test(l));
      if (k0 >= 0) {
        const npcBlock = leadLines.slice(k0).join(NL1).trim(), dl = dossier.split(NL1);
@@ -237,7 +249,7 @@ RÀ SOÁT TRƯỚC KHI XUẤT: đối chiếu theo từng NPC, luật chỉnh, l
      if (missing.length) throw new Error('Hồ sơ thiếu mục: ' + missing.join(', '));
      if (dossier.length < 800) throw new Error('Hồ sơ quá ngắn (' + dossier.length + ' ký tự), có thể bị cắt giữa chừng.');
      if (!/\[PHỤ LỤC - GM SECRET\][\s\S]{10,}/u.test(dossier)) throw new Error('Mục GM SECRET trống, có thể bị cắt giữa chừng.');
-     return { save, dossier };
+     return { save, dossier, notes };
  }
 
  // 1.26b: lấy phần "Điểm dừng" trong mục [4.] của hồ sơ để hiện cho người chơi sau khi tóm.
@@ -351,6 +363,7 @@ ${parsed.dossier}
      }
      await c.reloadCurrentChat();
      const sz=await sizeOf(c,lastRaw);
+     try { const nd=addNotesFrom(parsed.notes); if (nd) tell('info','Đã gom '+nd+' lời dặn từ gói ký ức vào Lưu ý ngoài vai (xem, sửa, xoá ở nút Trí nhớ).',{timeOut:12000}); } catch (e) { console.warn('[Đại Phụng gom lời dặn]', e); }
      tell('success','Đã dọn: chat chỉ còn gói ký ức Bản '+version+(kept.length?' + '+kept.length+' tin cuối':'')+'. Bản sao lưu: '+backupId+'. Bài tóm ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token.');
      if (sz>0.7*SUMMARY_TOKENS) tell('warning','Bài tóm đã dài ≈ '+Math.round(sz/1000)+'k, quá 70% giới hạn '+Math.round(SUMMARY_TOKENS/1000)+'k. Báo Claude để tách việc tóm thành 2 lần trước khi bị cắt.',{timeOut:0,extendedTimeOut:0,closeButton:true});
    } catch(err) {
@@ -832,6 +845,15 @@ ${parsed.dossier}
    for (let i=a+1;i<L.length;i++) { const l=L[i].trim(); if (/^\[(?:\d+\.|PHỤ LỤC)/u.test(l) || /^```/.test(l) || /^===.*===$/.test(l)) break;
      const t=l.replace(/^[-–•*]\s*/u,'').trim(); if (t.length<8 || /^(không( có)?|không rõ|chưa có|无)[.。]?$/iu.test(t)) continue; out.push(t); }
    return out;
+ }
+ // 1.40: thêm các dòng lời dặn (khối LỜI DẶN của lần tóm tắt) vào Lưu ý ngoài vai, bỏ dòng trùng với lưu ý hoặc đính chính đã có.
+ function addNotesFrom(lines){
+   const c=getCtx(); if (!c.chatMetadata || !Array.isArray(lines) || !lines.length) return 0;
+   const list=notesOf().slice(), have=[...list.map(n=>normTxt(n.t)), ...chinhOf().list.map(e=>normTxt(e.t))], turn=turnNow(c)||0;
+   let n=0;
+   for (const t of lines) { const k=normTxt(t); if (!k || have.some(h=>h===k || h.includes(k) || k.includes(h))) continue; list.push({t, at:Date.now()+n, turn, src:'tomtat'}); have.push(k); n++; }
+   if (n) saveNotes(list);
+   return n;
  }
  function migrateSec5(){
    try {
@@ -1515,5 +1537,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,addNotesFrom,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
