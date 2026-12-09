@@ -1,0 +1,1522 @@
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.38, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.38: script đặt ở GitHub (kho daiphung-userscripts, tauritavern/DaiPhung_script.js), thẻ từ 1012a tự tải; mục [5.] của gói không còn chép lời dặn ngoài vai và đính chính (hai danh sách đó công cụ giữ riêng).
+// 1.37: lệnh tóm tắt xuất ba khối, HỒ SƠ NPC viết trước theo dòng cố định (có dòng Tóm lược), các mục chung không viết lại chi tiết từng người; ký ức chung giữ dòng NPC: và dòng Tóm lược, phần còn lại của hồ sơ chỉ gửi khi người đó có mặt hoặc được nhắc.
+// 1.36: nút Trí nhớ mở bảng riêng: mỗi đính chính và lưu ý có nút sửa, nút xoá (bấm hai lần); nút Rà lại gọi AI một lượt nền để chỉ ra dòng lỗi thời, người chơi duyệt từng dòng.
+// 1.35: thứ tự model Hydrogen, 3.8 Flash, Argon, Neon, 3.6 Flash, 3.1 Pro (ghi đè thứ tự đã lưu một lần).
+// 1.34: luật TT8 (Doc luật mới), dòng [NHẮC] bỏ phần dặn cách tả.
+// 1.33: dòng [NHẮC] gợi ý: mỗi hướng 3–10 từ (luật TT7).
+// 1.32: dòng [NHẮC] thêm: đoạn không có gì đáng kể thì một hai câu rồi qua; cảnh ít chuyện thì lượt ngắn (luật TT6).
+// 1.31: dòng [NHẮC] gợi ý: bỏ giới hạn chữ và quy định có một hướng sai (luật TT5).
+// 1.30: canon online: Doc biển chỉ đường DaiPhung_canon_dang_dung ghi id Doc của gói canon đang dùng; script tải gói đó thay canon trong thẻ (lưu localStorage dp_canon_cache_v1 theo id), không tải được thì dùng bản lưu, rồi canon trong thẻ.
+// 1.29: luật GM online: tải Google Doc DaiPhung_luat_tt (cùng cách mã hoá như script), luật trên Doc có số TT lớn hơn luật trong thẻ thì thay đúng đoạn mô tả thẻ trong lời nhắc; không tải được thì dùng bản lưu (localStorage dp_rules_cache_v1), không có thì giữ luật trong thẻ.
+// 1.28: dòng [NHẮC]: Hứa Thất An chỉ phản ứng ngắn với NPC, không tự làm việc; chỉ tả cái mới, không nhắc lại đồ vật/cử chỉ/thói quen đã tả; không kết bằng đoạn điểm lại việc đang chờ (luật TT4).
+// 1.27: giới hạn chữ GM viết khi tóm 48k → 64k; tóm xong ghi cỡ bài tóm (≈ Nk / 64k), quá 70% thì cảnh báo vàng; tóm hỏng thì lỗi ghi kèm cỡ bài.
+// 1.26c: dòng [NHẮC] thêm câu lời và việc đệm của Hứa Thất An (luật TT3).
+// 1.26b: Tóm tắt xong thêm tin ẩn "📌 Lần trước" ngay sau gói, lấy đúng phần Điểm dừng của mục [4.] (không gọi AI, không gửi cho GM).
+// 1.26: mốc Tóm tắt 300k (chạy qua GGGateway/AI Studio, không còn trần 250k token/phút của gói API miễn phí); ô Context của app nên trên 320k, thấp hơn thì bộ đếm cảnh báo vàng.
+// 1.25: nút Bật/Tắt tự đổi model trong hộp Model (localStorage dp_model_auto). Tắt thì không chọn model ưu tiên trước mỗi lượt, không đổi model hay gửi lại khi lỗi hết lượt/quá tải, không xoá tin lỗi, không quay lại model cũ.
+// 1.24: lề phải 8px (cộng 12px app chừa cho thanh cuộn thì trông bằng lề trái 20px). Thẻ có lớp nạp: mỗi lần nạp, tải file DaiPhung_script.js trên Drive (chia sẻ bằng link) qua lối /proxy của app; bản mới hơn bản trong thẻ thì chạy bản đó, không tải được thì dùng bản đã tải lần trước hoặc bản trong thẻ.
+// 1.23: lề trái 20px, lề phải 0px (người dùng chốt).
+// 1.22: lề hai bên 10px (1.21 để 6px, người dùng thấy tràn quá).
+// 1.21: lề chữ: khi ẩn avatar thì cột số tin/đồng hồ/token thành dòng chữ nhỏ ở góc dưới bên trái mỗi lượt, lề hai bên còn 6px, bỏ khoảng 30px chừa bên phải; lượt cuối chừa dải dưới cho hai nút vuốt.
+// 1.20: OOC: cuối chat là tin người chơi thì viết câu trả lời mới kèm lời dặn; hộp OOC ghi rõ lượt sẽ bị viết lại; viết lại xong thì xoá bản cũ. Số gieo, dòng nhắc 💡 và lệnh OOC gắn vào cuối tin cuối của người chơi trong lời nhắc (tin hệ thống ở cuối dễ bị cổng API dồn lên đầu). Bỏ phần ẩn bộ đếm 100k và lượt quét hàng nút mỗi 3 giây.
+// 1.19: thứ tự model mặc định Hydrogen → Argon → Neon → 3.8 Flash → 3.6 Flash → 3.1 Pro (ghi đè thứ tự cũ một lần) và là ưu tiên thật: mỗi lượt gen thật chọn model cao nhất trong danh sách chưa hết lượt hôm nay; báo lỗi và cảnh báo (của script lẫn của app) không tự mất, chạm mới tắt, tối đa 3 cái; nút Đọc bắt đầu từ đầu lượt GM đang chiếm nhiều màn hình nhất.
+// 1.18: OOC làm lại. Sửa lượt trước: lệnh viết lại kèm bản cũ của lượt đó (app bỏ lượt đang viết lại khỏi lời nhắc nên trước đây GM viết lại mù), câu người chơi gõ không còn bị lưu thô; GM ghi đính chính đủ ngữ cảnh bằng dòng 正 trong 【暗记】, script giữ thành danh sách có số, gắn theo NPC, gửi kèm mọi lượt, lọc trùng, thay/xoá theo số. Chỉ ghi nhớ: lời dặn lưu kèm số Turn. Lưu ý kiểu cũ (không có Turn) được bỏ một lần.
+// 1.17: hàng nút của script nằm trên một dòng, vuốt ngang; nút Đọc đọc từ đoạn đầu tiên đang hiện trên màn hình rồi đọc tiếp các lượt sau, đang đọc mà chạm vào đoạn nào thì nhảy sang đoạn đó; không đọc thì chạm tên riêng để mở khung thông tin (đóng bằng ✕).
+// 1.16: nút Đọc: đọc lượt GM mới nhất bằng giọng hệ thống của app (speechSynthesis, trên Android là cầu nối TTS gốc của TauriTavern); chỉ đọc lời kể và bảng nhiệm vụ, bỏ 【暗记】, 💡, Mini-Status, 🔁; giọng và tốc độ lấy theo bảng TTS của app (nguồn System), không có thì lấy giọng tiếng Việt đầu tiên. Bấm lần nữa để dừng.
+// 1.15: gói ký ức người chơi vừa dán chỉ được chép vào sổ và ẩn SAU KHI GM đã trả lời nó (trước đó có thể ẩn giữa lúc đang gửi); gói chèn lại dự phòng cũng mang dấu 【DP-GÓI】; lệnh tóm tắt không còn nhắc lệnh /save.
+// 1.14: sửa ba lỗi: dòng [NHẮC] trước đây không được gửi khi dòng số gieo hợp lệ; đổi model tạm vì quá tải bị các lượt chạy thử (dry run) của app kéo ngược; thẻ không nạp được gói canon thì báo. Bỏ cảnh báo ô Context quá cao (chỉ đúng với API miễn phí).
+// 1.13: gói canon không nằm trong phần mô tả thẻ nữa mà ở data.extensions.dp_canon; mỗi lượt script chèn nó thành tin người chơi đầu lịch sử chat (như tệp đính kèm trên AI Studio), đứng sau luật và gói ký ức; lúc Tóm tắt cũng bỏ dòng 💡.
+// 1.12: gợi ý nằm trong khung gập 💡 Gợi ý (thẻ dựng <details>): lượt mới nhất mở sẵn, lượt cũ gập; người chơi gửi tin (bấm hay tự gõ) thì mọi khung tự gập; lượt cũ mở ra vẫn bấm chọn được.
+// 1.11: nút gợi ý nằm ngay trong lượt GM mới nhất (bộ lọc hiển thị của thẻ đổi dòng 💡 thành nút .dp-goiy-btn; script bắt cú bấm rồi gửi nguyên câu); bỏ hàng nút cố định; dùng tạm model khác vì quá tải thì lần gen kế (kể cả gen lại, vuốt) quay về model cũ.
+// 1.10: 3 nút gợi ý ở chỗ cố định ngay trên ô nhập (khung chat của TauriTavern không cho gắn nút vào tin); bấm là gửi nguyên câu gợi ý; dòng 💡 bị xoá khỏi lời nhắc ở mọi lượt (thẻ có thêm bộ lọc ẩn 💡 khỏi màn hình); dòng nhắc thêm vị trí Bảng nhiệm vụ.
+// 1.9: nút 💡 đọc được cả khi GM in mỗi hướng một dòng; dòng nhắc 💡 ở cuối lời nhắc; bộ đếm ước tính tính cả mục luôn bật của sổ thế giới.
+// 1.9: gom dòng 事 của 【暗记】 (luật GM v130) thành nhật ký 近事 trong sổ trí nhớ (60 việc gần nhất); bộ đếm chạm ngưỡng thì tự mở hộp Tóm tắt (Huỷ thì 20 tin sau hỏi lại).
+// 1.8: tự đổi model chạy cả với nguồn Custom (proxy, giữ tiền tố như pg-); lỗi 503 quá tải thì đổi model cho riêng lượt đó; bắt cả lỗi app ghi thành tin [API Error].
+// 1.8: gói ký ức tự chép vào sổ thế giới gắn chat (mục chung luôn bật, mỗi NPC một mục bật theo tên); tin gói trong chat được ẩn khỏi lời nhắc nên không bao giờ bị app cắt mất.
+// 1.7: sổ trí nhớ NPC dựng từ gói ký ức + 【暗记】 (không gọi thêm AI), chỉ gửi hồ sơ người có mặt; bỏ 【暗记】, Mini-Status, 💡, 🔁 của lượt cũ khỏi lời nhắc; tự đổi model khi hết lượt; nút Trí nhớ, Model, Skip, OOC, GM.
+// OOC: nút hoặc gõ !ooc → GM viết lại lượt trước thành một bản vuốt mới, lưu ý được nhớ lâu dài (chat_metadata.dp_notes); !note hoặc 'Chỉ ghi nhớ' → chỉ lưu.
+// 1.6: ngưỡng hợp với gói API miễn phí của Gemini (mỗi phút tối đa 250k token đầu vào); nút bấm cho dòng 💡 Gợi ý.
+// Tóm tắt chỉ chạy khi người chơi bấm nút "Tóm tắt" hoặc chạm bộ đếm. Không tự gọi AI.
+// Bản 1.3 thêm: nút "Nhiệm vụ" (gom bảng nhiệm vụ GM đã in trong chat, không gọi AI) và dòng "Số gieo lượt này" dự phòng (số ngẫu nhiên thật ở cuối lời nhắc khi macro của thẻ chưa điền).
+// Cách làm: bảo GM xuất SAVE BLOCK + hồ sơ, sao lưu cả chat, rồi thay TOÀN BỘ lịch sử bằng gói ký ức (không giữ lượt cũ nào, giống chuyển chat mới ở AI Studio).
+(() => {
+ 'use strict';
+ const HOST = (() => { try { return window.parent?.document ? window.parent : window; } catch { return window; } })();
+ const ID = 'daiphung-tomtat';
+ const BTN = 'Tóm tắt';
+ const LIMIT = 300000;       // ngưỡng đổi đỏ của bộ đếm (token THẬT model nhận ở lượt kế); gói API miễn phí của Gemini chặn trên 250k token/phút
+ const NEED_CTX = 320000;    // 1.26: ô Context của app nên từ mức này trở lên (mốc 300k + phần trả lời), thấp hơn thì app cắt lịch sử trước khi tới mốc
+ const MAX_CTX = 240000;     // Context để cao hơn mức này thì lời nhắc có thể vượt 250k token và bị Google từ chối
+ const RATIO = 1.45;         // tỷ lệ token thật / ước tính của app, đo trên ván Đại Phụng 3/12 (245k thật so với 168k ước tính); chỉ dùng khi chưa có số thật
+ const KEEP_TURNS = 0;       // số lượt cuối giữ nguyên văn; 0 = xoá hết, chỉ còn gói ký ức
+ const MIN_TURNS = 3;        // ít hơn chừng này lượt thì chưa cho tóm
+ const SUMMARY_TOKENS = 64000;   // 1.27: 48k → 64k
+ const getCtx = () => HOST.SillyTavern?.getContext?.() || SillyTavern.getContext();
+ function configuredContextLimit(c) {
+   const api=String(c.mainApi||'').toLowerCase();
+   const chatCompletion=api==='openai'||api==='chat_completion'||api==='chat-completion';
+   const n=Number(chatCompletion?c.chatCompletionSettings?.openai_max_context:c.maxContext);
+   return Number.isFinite(n)&&n>0?Math.floor(n):0;
+ }
+ // 1.29: luật GM online (Google Doc chứa luật dạng một chuỗi JSON, đọc qua trang /mobilebasic như lớp nạp script).
+ const RULES_DOC_ID='1voLJFnz1njZ_-7Ld8vNUveLVwkLAVYXGw6S5n16HWbk', RULES_CACHE='dp_rules_cache_v1';
+ const ttOf=s=>{ const m=String(s||'').slice(0,300).match(/GM v(\d+)-TT(\d+)/); return m ? [Number(m[1]),Number(m[2])] : null; };
+ const ttNewer=(a,b)=>!!a && (!b || a[0]>b[0] || (a[0]===b[0] && a[1]>b[1]));
+ let rulesOnline=(()=>{ try { const c=HOST.localStorage?.getItem(RULES_CACHE)||''; return ttOf(c) ? c : ''; } catch { return ''; } })();
+ function decodeDocPage(raw) {
+   let plain=String(raw||'');
+   try { const doc=new DOMParser().parseFromString(plain,'text/html'); plain=doc.body?.textContent||plain; } catch {}
+   plain=plain.replace(new RegExp('^'+String.fromCharCode(0xFEFF)),'').replace(new RegExp(String.fromCharCode(0xA0),'g'),' ');   // không viết chuỗi thoát kiểu backslash-u ở đây: công cụ sửa Google Doc tự giải chúng
+   const i=plain.indexOf('"# '); if (i<0) return '';
+   let j=i+1; for (; j<plain.length; j++) { const ch=plain[j]; if (ch==='\\') { j++; continue; } if (ch==='"') break; }
+   if (j>=plain.length) return '';
+   const s=JSON.parse(plain.slice(i,j+1)); return typeof s==='string' ? s : '';
+ }
+ async function loadRulesOnline() {
+   try {
+     if (!/^[\w-]{20,}$/.test(RULES_DOC_ID) || typeof HOST.fetch!=='function') return;
+     const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),8000);
+     try {
+       const r=await HOST.fetch('/proxy/'+encodeURIComponent('https://docs.google.com/document/d/'+RULES_DOC_ID+'/mobilebasic'),{signal:ac.signal,cache:'no-store'});
+       const txt=r.ok ? decodeDocPage(await r.text()) : '';
+       if (ttOf(txt) && txt.length>5000) { rulesOnline=txt; try { HOST.localStorage?.setItem(RULES_CACHE, txt); } catch {} }
+       else console.warn('[Đại Phụng] tải luật từ Google Doc không được (HTTP '+r.status+'), dùng bản lưu hoặc luật trong thẻ');
+     } finally { clearTimeout(tm); }
+   } catch (e) { console.warn('[Đại Phụng] tải luật từ Google Doc lỗi', e); }
+ }
+ // Luật đang dùng cho lời nhắc: bản online nếu mới hơn luật trong thẻ, không thì luật trong thẻ.
+ function activeRules(c) {
+   const desc=String(c?.characters?.[c?.characterId]?.description||'');
+   return (rulesOnline && ttNewer(ttOf(rulesOnline), ttOf(desc))) ? { text:rulesOnline, desc, online:true } : { text:desc, desc, online:false };
+ }
+ function rulesPrompt(data) {
+   try {
+     if (!data || !Array.isArray(data.chat)) return;
+     const a=activeRules(getCtx()); if (!a.online || !a.desc) return;
+     const d=a.desc, dt=d.trim();
+     for (const m of data.chat) {
+       if (!m || typeof m.content!=='string') continue;
+       if (m.content.includes(d)) { m.content=m.content.replace(d,()=>a.text); return; }
+       if (dt && m.content.includes(dt)) { m.content=m.content.replace(dt,()=>a.text.trim()); return; }
+     }
+     console.warn('[Đại Phụng] không tìm thấy đoạn luật của thẻ trong lời nhắc; giữ luật trong thẻ');
+   } catch (e) { console.warn('[Đại Phụng luật online]', e); }
+ }
+ // 1.30: canon online qua Doc biển chỉ đường (ghi id Doc của gói canon đang dùng).
+ const CANON_PTR_ID='1wcK27lrC0FLC6Y3DoU8Zd1_Rriz1AiU1xP9rcUy6hiY', CANON_CACHE='dp_canon_cache_v1';
+ let canonOnline=(()=>{ try { const o=JSON.parse(HOST.localStorage?.getItem(CANON_CACHE)||'null'); return o && typeof o.text==='string' && o.text.length>10000 ? o : null; } catch { return null; } })();
+ // Đọc một đối tượng JSON {"dp":"<loại>",...} nằm trong trang /mobilebasic của Doc.
+ function decodeDocObject(raw, kind) {
+   let plain=String(raw||'');
+   try { const doc=new DOMParser().parseFromString(plain,'text/html'); plain=doc.body?.textContent||plain; } catch {}
+   plain=plain.replace(new RegExp(String.fromCharCode(0xA0),'g'),' ');
+   const i=plain.indexOf('{"dp":"'+kind+'"'); if (i<0) return null;
+   for (let j=plain.lastIndexOf('}'); j>i; j=plain.lastIndexOf('}', j-1)) {
+     try { const o=JSON.parse(plain.slice(i,j+1)); if (o && o.dp===kind) return o; } catch {}
+   }
+   return null;
+ }
+ async function fetchDoc(id) {
+   const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),10000);
+   try { const r=await HOST.fetch('/proxy/'+encodeURIComponent('https://docs.google.com/document/d/'+id+'/mobilebasic'),{signal:ac.signal,cache:'no-store'}); return r.ok ? await r.text() : ''; }
+   finally { clearTimeout(tm); }
+ }
+ async function loadCanonOnline() {
+   try {
+     if (!/^[\w-]{20,}$/.test(CANON_PTR_ID) || typeof HOST.fetch!=='function') return;
+     const ptr=decodeDocObject(await fetchDoc(CANON_PTR_ID),'tro');
+     if (!ptr || !/^[\w-]{20,}$/.test(String(ptr.canon||''))) { console.warn('[Đại Phụng] không đọc được biển chỉ đường canon, dùng bản lưu hoặc canon trong thẻ'); return; }
+     if (canonOnline && canonOnline.id===ptr.canon) return;
+     const o=decodeDocObject(await fetchDoc(ptr.canon),'canon');
+     if (o && typeof o.text==='string' && o.text.length>10000) {
+       canonOnline={ id:ptr.canon, ten:String(ptr.ten||''), file:String(o.file||'canon.txt'), text:o.text };
+       try { HOST.localStorage?.setItem(CANON_CACHE, JSON.stringify(canonOnline)); } catch {}
+     } else console.warn('[Đại Phụng] tải gói canon '+ptr.canon+' không được, dùng bản lưu hoặc canon trong thẻ');
+   } catch (e) { console.warn('[Đại Phụng] tải canon online lỗi', e); }
+ }
+ const STICKY={timeOut:0, extendedTimeOut:0, tapToDismiss:true, closeButton:true, preventDuplicates:true};
+ const stickyLive=[];
+ function stickyTrim(el){ try { if (el) stickyLive.push(el); for (let i=stickyLive.length-1;i>=0;i--) { const n=stickyLive[i] && (stickyLive[i][0]||stickyLive[i]); if (!n || !n.isConnected) stickyLive.splice(i,1); } while (stickyLive.length>3) { const old=stickyLive.shift(); try { const n=old[0]||old; n.remove(); } catch {} } } catch {} }
+ // Báo lỗi và cảnh báo của cả app: không tự mất, chạm mới tắt.
+ function stickyToasts(){
+   try { const T=HOST.toastr; if (!T || T.__dpSticky===true || typeof T.error!=='function') return;
+     for (const k of ['error','warning']) { const orig=T[k].bind(T); T[k]=(msg,title,opt)=>{ const el=orig(msg,title,Object.assign({},opt||{},STICKY)); setTimeout(()=>stickyTrim(el),30); return el; }; }
+     T.__dpSticky=true;
+   } catch (e) { console.warn('[Đại Phụng thông báo]', e); }
+ }
+ const tell = (type, message, opt) => { try { const T=(()=>{ try { return HOST.toastr||toastr; } catch { return toastr; } })(); const sticky=(type==='error'||type==='warning'); const el=T[type](message, 'Đại Phụng', sticky?Object.assign({},opt||{},STICKY):opt); if (sticky && T.__dpSticky!==true) setTimeout(()=>stickyTrim(el),30); return el; } catch { console.log(message); } };
+ const current = c => ({ id: String(c.chatId ?? c.getCurrentChatId?.() ?? ''), len: c.chat.length, tail: c.chat.at(-1)?.mes, character: c.characterId });
+ const same = (a,b) => a.id===b.id && a.len===b.len && a.tail===b.tail && a.character===b.character;
+ const isPacket = m => !!(m && m.extra && m.extra.dp_packet);
+
+ const NL1=String.fromCharCode(10);
+ function buildCommand(version, hasOld) {
+     return `[LỆNH HỆ THỐNG: CƠ SỞ DỮ LIỆU THIÊN CƠ — LƯU VÀ TÓM MỘT LẦN]
+Đây là lệnh quản trị của công cụ lưu ký ức: không kể truyện, không tăng Turn, không in Mini-Status, 【暗记】 hay Bảng Nhiệm vụ ngoài SAVE BLOCK. Sau lệnh này lịch sử cũ sẽ bị dọn, chỉ còn gói sắp xuất và vài lượt cuối, nên gói phải tự đủ.
+
+XUẤT ĐÚNG BA KHỐI, theo đúng thứ tự và đúng ba dòng tiêu đề sau, mỗi khối trong một code block, không lời dẫn:
+
+=== HỒ SƠ NPC ===
+Viết khối này TRƯỚC. Mỗi NPC đã tiếp xúc một hồ sơ, gom MỌI điều liên quan tới người đó trong cả ván, theo đúng các dòng sau; dòng nào không có dữ kiện thì ghi KHÔNG RÕ:
+NPC: Tên Hán-Việt (中文名) | Gọi là: tên khác nếu có
+Tóm lược: một dòng, tối đa 3 câu: là ai, quan hệ hiện tại với Hứa Thất An, điều GM không được quên về người này (vật đã trao nhận, lời hứa, món nợ, bí mật chung).
+Nhận dạng: ngoại hình, thân phận.
+Tính cách và giọng: tính cách, cách nói đã thể hiện.
+Xưng hô: hai chiều.
+Quan hệ: hiện tại, sự kiện làm đổi quan hệ, ân nợ và cam kết còn hiệu lực.
+Việc đã xảy ra: mỗi việc một dòng dạng - D160: việc gì, kết quả; gồm việc người này làm với Hứa Thất An và Hứa Thất An làm với họ.
+Biết gì: biết gì / KHÔNG biết gì / hiểu sai gì và nguồn (tận mắt thấy hay ai kể).
+Tình trạng: tình trạng và vị trí cuối biết; điểm đã lệch khỏi nguyên tác.
+Dòng NPC: chỉ có tên và tên gọi khác, không viết gì thêm trên dòng đó. Việc dính tới nhiều người ghi chi tiết ở người chính, người kia một dòng nhắc. NPC đã chết hoặc chỉ thoáng qua: dòng NPC: và dòng Tóm lược là đủ. Thái độ thật và ý định giấu kín ghi ở GM SECRET.
+
+=== SAVE BLOCK NGUYÊN VĂN ===
+SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Dòng Quan hệ chỉ liệt kê tên dạng Tên Hán-Việt (中文名), mỗi người kèm tối đa 5 từ; chi tiết đã nằm ở khối HỒ SƠ NPC, không ghi lại.
+
+=== HỒ SƠ CHUYỂN SINH ===
+Hồ sơ lũy kế, Bản ${version}. ${hasOld ? 'Gộp hồ sơ cũ ở đầu chat với mọi diễn biến sau nó; bản mới thay hoàn toàn bản cũ, dữ kiện cũ chỉ bỏ khi đã bị thay thế hoặc đã khép lại không còn hậu quả.' : 'Lập từ toàn bộ lịch sử ván.'}
+
+NGUỒN VÀ ĐỘ CHÍNH XÁC
+- Chỉ ghi điều đã xác lập TRONG VÁN; ghi rõ tin đồn, suy đoán và KHÔNG RÕ. Không biến dự định thành việc đã làm. Lượt đã được /ooc viết lại thì chỉ tính bản viết lại.
+- Không chép nội dung 【原著骨架】 hay 【破境表】 vào hồ sơ (chúng luôn có sẵn); chỉ ghi chỗ ván đã lệch khỏi canon.
+- Trả lời của /xet, /qs, /nv, /gm, /canon (hoặc dạng !xet, !qs…) là ngoài lượt, KHÔNG phải sự kiện. Nhiệm vụ chưa làm là HÀNH ĐỘNG CHƯA XẢY RA.
+- Chỉ số, tiền, hành trang, Tạo Hóa Đan, Nhiệm vụ đang mở, các tuyến 线 và 【GM笔记】 đã đủ trong SAVE BLOCK thì KHÔNG chép lại ở hồ sơ.
+- Điều đã ghi ở khối HỒ SƠ NPC thì SAVE BLOCK và các mục [0.] đến [5.] KHÔNG viết lại, chỉ nhắc tên người.
+- Không ép số chữ. Dùng dung lượng cho dữ kiện độc nhất, NPC, điều chưa giải quyết và điểm dừng; NPC ít hoạt động vẫn giữ hồ sơ ngắn đủ nhận ra.
+- Hồ sơ viết tiếng Việt, tên riêng Hán-Việt, giờ và số đo theo đơn vị hiện đại. Chữ Hán chỉ dùng ở tên trong ngoặc của dòng NPC: và trong GM SECRET.
+- Hồ sơ mỗi NPC và các mục khác phải khớp mọi dòng ở mục "Đính chính của người chơi" trong sổ trí nhớ; viết gộp vào hồ sơ, không chép thành phần riêng.
+
+CẤU TRÚC BẮT BUỘC
+[0. TỔNG QUAN]
+Phiên bản Hồ sơ: Bản ${version}
+Ngày D, lịch, Turn, gói canon đang dùng và cục diện đang hoạt động.
+
+[1. THẾ LỰC VÀ DANH TÍNH]
+Thân phận, chức vụ, quyền tiếp cận; danh tiếng và quan hệ với từng phe; ai biết bí mật nào của Hứa Thất An; nơi ở và nơi còn hữu dụng.
+
+[2. HỒ SƠ NHÂN VẬT]
+NGƯỜI CHƠI: nhận dạng, thói quen, cách hành xử; kiến thức thế giới cũ đã đem ra dùng và ai đã thấy; tu vi đang cho người ngoài thấy và ai biết tu vi thật.
+Hồ sơ NPC đã viết ở khối HỒ SƠ NPC, không viết lại ở mục này.
+
+[3. DÒNG THỜI GIAN]
+Mỗi mốc một dòng ngắn, dạng [ngày D/Turn]: bước ngoặt hoặc lựa chọn ĐÃ DIỄN RA -> kết quả. Chi tiết gắn với một NPC đã nằm ở hồ sơ người đó, không kể lại. Ghi rõ chỗ ván đã lệch khỏi nguyên tác.
+
+[4. VIỆC CÒN TREO VÀ ĐIỂM DỪNG]
+Lời hứa, món nợ, lịch hẹn, hạn chót hoặc điều kiện kích hoạt, trạng thái đã/chưa làm; thói quen đã giao. Điểm dừng: ai ở đâu, đang làm gì, câu thoại hoặc hành động cuối để nối mạch, đang chờ ai đáp.
+
+[5. LUẬT VÀ CANON]
+Dữ kiện tự đặt trong ván chưa có nơi khác (giá cả, NPC tự tạo, địa điểm tự đặt), mỗi dữ kiện một dòng. KHÔNG chép lời dặn ngoài vai và đính chính của người chơi vào đây: công cụ giữ riêng hai danh sách đó và gửi kèm mỗi lượt.
+
+[PHỤ LỤC - GM SECRET]
+仅用中文记录本局已确认的秘密：各人物最新的真实意图（意）、已知何事与起疑程度（知，疑一至疑五）、仍有效的底与伏、知情者、状态和触发条件。存档笔记里已有的「线」不必重复。日序写「第×日」，数字用汉字，不得出现越南语或拉丁字母。不得编造动机或未来发展，不得抄录正典中本局尚未触发的内容。没有则写“无已确认资料”。
+
+RÀ SOÁT TRƯỚC KHI XUẤT: đối chiếu theo từng NPC, luật chỉnh, lời hứa/nợ/hạn chót, bí mật, danh tính và điểm dừng. Thiếu nguồn thì ghi 'KHÔNG RÕ', không tự bịa.`;
+ }
+
+ function parseResult(text) {
+     const plain = String(text).replace(/^[ \t]*```[^\n]*$/gm, '').trim();
+     const mSave = plain.match(/^.*BẢNG TRẠNG THÁI.*$/mu);
+     const iD = plain.indexOf('[0.');
+     if (!mSave) throw new Error('Không thấy SAVE BLOCK (thiếu dòng tiêu đề bảng trạng thái).');
+     if (iD < 0) throw new Error('Không thấy hồ sơ (thiếu mục [0.).');
+     if (iD < mSave.index) throw new Error('Hồ sơ đứng trước SAVE BLOCK, sai thứ tự.');
+     const save = plain.slice(mSave.index, iD).replace(/\n[^\n]*HỒ SƠ CHUYỂN SINH[\s\S]*$/u, '').trim();
+     let dossier = plain.slice(iD).trim();
+     // 1.37: khối HỒ SƠ NPC viết trước được ghép vào cuối mục [2.]; hồ sơ NPC lỡ viết lại trong mục [2.] thì bỏ.
+     const leadLines = plain.slice(0, mSave.index).split(NL1).filter(l => !(l.trim().startsWith('===') && l.trim().endsWith('===')));
+     const k0 = leadLines.findIndex(l => NPC_HEAD.test(l));
+     if (k0 >= 0) {
+       const npcBlock = leadLines.slice(k0).join(NL1).trim(), dl = dossier.split(NL1);
+       const a2 = dl.findIndex(l => l.trim().startsWith(SEC2));
+       if (a2 >= 0) {
+         let e2 = dl.findIndex((l, i) => i > a2 && /^[[](?:[0-9]+[.]|PHỤ LỤC)/u.test(l.trim())); if (e2 < 0) e2 = dl.length;
+         let c2 = dl.findIndex((l, i) => i > a2 && i < e2 && NPC_HEAD.test(l)); if (c2 < 0) c2 = e2;
+         while (c2 > a2 + 1 && !dl[c2 - 1].trim()) c2--;
+         dossier = [...dl.slice(0, c2), npcBlock, '', ...dl.slice(e2)].join(NL1);
+       }
+     }
+     if (save.length < 200) throw new Error('SAVE BLOCK quá ngắn (' + save.length + ' ký tự).');
+     const missing = ['[0.', '[1.', '[2.', '[3.', '[4.', '[5.', 'GM SECRET'].filter(k => !dossier.includes(k));
+     if (missing.length) throw new Error('Hồ sơ thiếu mục: ' + missing.join(', '));
+     if (dossier.length < 800) throw new Error('Hồ sơ quá ngắn (' + dossier.length + ' ký tự), có thể bị cắt giữa chừng.');
+     if (!/\[PHỤ LỤC - GM SECRET\][\s\S]{10,}/u.test(dossier)) throw new Error('Mục GM SECRET trống, có thể bị cắt giữa chừng.');
+     return { save, dossier };
+ }
+
+ // 1.26b: lấy phần "Điểm dừng" trong mục [4.] của hồ sơ để hiện cho người chơi sau khi tóm.
+ // 1.27: cỡ một đoạn chữ theo token (dùng bộ đếm của app, không có thì ước lượng).
+ async function sizeOf(c, text) { const s=String(text||''); try { const n=await c.getTokenCountAsync(s); if (Number.isFinite(n) && n>0) return n; } catch {} return Math.round(s.length/3); }
+ function stopPoint(dossier) {
+   const d=String(dossier||'');
+   const a=d.search(/\[4\.[^\]\n]*\]/u); if (a<0) return '';
+   let sec=d.slice(a).replace(/^\[4\.[^\]\n]*\]\s*/u,'');
+   const b=sec.search(/\n[ \t]*\[(?:5\.|PHỤ LỤC)/u); if (b>=0) sec=sec.slice(0,b);
+   sec=sec.trim();
+   const k=sec.search(/Điểm dừng\s*[:：]?/u);
+   let out=k>=0 ? sec.slice(k).replace(/^Điểm dừng\s*[:：]?\s*/u,'') : sec;
+   out=out.trim();
+   if (out.length>1500) out=out.slice(0,1500).replace(/\s+\S*$/u,'')+'…';
+   return out;
+ }
+ function buildPacket(parsed, version, keptCount) {
+     return `[LỆNH HỆ THỐNG: KHÔI PHỤC TIẾN TRÌNH] Gói ký ức Bản ${version} của ván Đại Phụng Đả Canh Nhân, đã nạp sẵn, không cần xác nhận lại. Chỉ số, ngày D, Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 dùng SAVE BLOCK; quan hệ, xưng hô và tri thức dùng hồ sơ NPC; luật chung dùng mục 5; GM SECRET nhập lại vào 暗记 (意, 知, 底, 伏). Giữ ranh giới thông tin từng nhân vật. Luật GM, gói canon 【原著骨架】 và bảng 【破境表】 đã có sẵn trong lời nhắc. ${keptCount > 0 ? keptCount + ' tin ngay sau gói này là các lượt cuối cùng TRƯỚC thời điểm lưu, chép nguyên văn để nối mạch; trạng thái trong SAVE BLOCK đã tính tới hết các lượt đó, không cộng lại lần nữa.' : 'Sau gói này không còn lượt cũ nào: nối mạch theo Điểm dừng ở mục 4 của hồ sơ, chờ người chơi ra hành động kế tiếp.'} Lượt truyện kế tiếp mang Turn = Turn trong SAVE BLOCK + 1. Không diễn lại lịch sử, không tự tua thời gian.
+
+=== SAVE BLOCK NGUYÊN VĂN ===
+\`\`\`
+${parsed.save}
+\`\`\`
+
+=== HỒ SƠ CHUYỂN SINH ===
+\`\`\`
+${parsed.dossier}
+\`\`\``;
+ }
+
+
+ // Chỗ bắt đầu giữ lại: lùi từ cuối, đếm đủ số lượt (mỗi lượt mở bằng tin của người chơi).
+ function keepStart(chat, turns) {
+   let seen = 0;
+   for (let i = chat.length - 1; i >= 0; i--) { if (chat[i].is_user && !isPacket(chat[i])) { seen++; if (seen >= turns) return i; } }
+   return -1;
+ }
+ const headers = c => ({...c.getRequestHeaders(), 'Content-Type':'application/json'});
+ async function backup(c,snapshot) {
+   const name=String(c.chatId || c.getCurrentChatId?.() || 'daiphung')+'-saoluu-'+Date.now();
+   const char=c.characters[c.characterId];
+   if(!char?.avatar) throw Error('Không lấy được thẻ nhân vật để sao lưu.');
+   const base={avatar_url:char.avatar};
+   const full=[{chat_metadata:{...c.chatMetadata},user_name:c.name1||'user',character_name:char.name||''},...snapshot];
+   const save=await HOST.fetch('/api/chats/save',{method:'POST',headers:headers(c),body:JSON.stringify({...base,ch_name:char.name,file_name:name,chat:full})});
+   if(!save.ok) throw Error('Lưu bản sao lưu thất bại: HTTP '+save.status);
+   const verify=await HOST.fetch('/api/chats/get',{method:'POST',headers:headers(c),body:JSON.stringify({...base,file_name:name})});
+   if(!verify.ok) throw Error('Không đọc lại được bản sao lưu.');
+   const data=await verify.json();
+   if(!Array.isArray(data)||data.length!==full.length||data[1]?.mes!==snapshot[0]?.mes||data.at(-1)?.mes!==snapshot.at(-1)?.mes)
+     throw Error('Nội dung bản sao lưu không khớp. Giữ nguyên chat.');
+   return name;
+ }
+ async function saveAndVerify(c,expected) {
+   await c.saveChat();
+   const char=c.characters[c.characterId];
+   const res=await HOST.fetch('/api/chats/get',{method:'POST',headers:headers(c),body:JSON.stringify({avatar_url:char.avatar,file_name:String(c.chatId)})});
+   if(!res.ok) throw Error('Không xác nhận được chat sau khi lưu.');
+   const stored=await res.json();
+   if(!Array.isArray(stored)||stored.length!==expected.length+1||stored[1]?.mes!==expected[0]?.mes||stored.at(-1)?.mes!==expected.at(-1)?.mes)
+     throw Error('Xác minh lưu chat không thành công.');
+ }
+ async function askGM(c, command) {
+   if (typeof c.generateQuietPrompt === 'function')
+     return await c.generateQuietPrompt({ quietPrompt: command, responseLength: SUMMARY_TOKENS, removeReasoning: true });
+   if (typeof generate === 'function') return await generate({ user_input: command, should_silence: true });
+   throw Error('Ứng dụng không có hàm gọi AI nền (generateQuietPrompt).');
+ }
+ let busy=false, lastRaw='', compacting=false;
+ async function compact() {
+   if(busy) return;
+   const c=getCtx();
+   migrateSec5();
+   if(!c.chatId || c.groupId){tell('warning','Chỉ hỗ trợ chat đơn đã mở, không áp dụng chat nhóm.');return;}
+   const userTurns=c.chat.filter(m=>m.is_user&&!isPacket(m)).length;
+   if(userTurns<Math.max(MIN_TURNS,KEEP_TURNS+1)){tell('info','Chat mới có '+userTurns+' lượt, chưa cần tóm tắt.');return;}
+   const from=KEEP_TURNS>0?keepStart(c.chat,KEEP_TURNS):c.chat.length;
+   busy=true;
+   const old=c.chat.find(isPacket), version=(old && Number(old.extra.dp_version) || 0)+1;
+   const mark=current(c), oldChat=c.chat.slice(), oldBackup=c.chatMetadata?.dp_backup;
+   let note;
+   try {
+     const confirmed=await c.callGenericPopup(
+       '<b>Tóm tắt ván Đại Phụng?</b><p>GM sẽ lưu và tóm toàn bộ ván (mất vài phút, có tốn token). Chat được sao lưu đầy đủ, rồi <b>toàn bộ lịch sử</b> được thay bằng gói ký ức Bản '+version+(KEEP_TURNS>0?' cùng '+KEEP_TURNS+' lượt gần nhất':', không giữ lượt cũ nào')+'. Nếu không hoàn tất, chat giữ nguyên.</p>',
+       c.POPUP_TYPE.CONFIRM, null, {okButton:'Đồng ý, tóm tắt',cancelButton:'Hủy'});
+     if(confirmed!==true && confirmed!==1) return;
+     if(!same(mark,current(getCtx())))throw Error('Chat đã thay đổi khi xác nhận; hãy thao tác lại.');
+     note=tell('info','Đang tóm, đừng gửi tin cho tới khi xong…',{timeOut:0,extendedTimeOut:0});
+     compacting=true; lastRaw='';
+     try { lastRaw=String(await askGM(c, buildCommand(version, !!old))||''); } finally { compacting=false; }
+     const parsed=parseResult(lastRaw);
+     if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi GM đang tóm; giữ nguyên lịch sử.');
+     const backupId=await backup(c,oldChat);
+     if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi sao lưu.');
+     const kept=oldChat.slice(from).filter(m=>!isPacket(m));
+     const stamp=c.humanizedDateTime ? c.humanizedDateTime() : new Date().toISOString();
+     const packet={ name:'Ký ức', is_user:false, is_system:false, send_date:stamp, mes:buildPacket(parsed, version, kept.length),
+       extra:{ type:'narrator', dp_packet:true, dp_version:version } };
+     c.chatMetadata.dp_backup=backupId;
+     const stop=stopPoint(parsed.dossier);
+     const recap=stop ? { name:'Lần trước', is_user:false, is_system:true, send_date:stamp, mes:'📌 **Lần trước** (trích điểm dừng trong gói ký ức, GM không đọc tin này)\n\n'+stop,
+       extra:{ type:'narrator', dp_recap:true, dp_version:version } } : null;
+     c.chat.splice(0,c.chat.length,packet,...(recap?[recap]:[]),...kept);
+     try { await saveAndVerify(c,c.chat); }
+     catch(err) {
+       c.chat.splice(0,c.chat.length,...oldChat);
+       if(oldBackup===undefined) delete c.chatMetadata.dp_backup; else c.chatMetadata.dp_backup=oldBackup;
+       try { await c.saveChat(); } catch {}
+       throw err;
+     }
+     await c.reloadCurrentChat();
+     const sz=await sizeOf(c,lastRaw);
+     tell('success','Đã dọn: chat chỉ còn gói ký ức Bản '+version+(kept.length?' + '+kept.length+' tin cuối':'')+'. Bản sao lưu: '+backupId+'. Bài tóm ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token.');
+     if (sz>0.7*SUMMARY_TOKENS) tell('warning','Bài tóm đã dài ≈ '+Math.round(sz/1000)+'k, quá 70% giới hạn '+Math.round(SUMMARY_TOKENS/1000)+'k. Báo Claude để tách việc tóm thành 2 lần trước khi bị cắt.',{timeOut:0,extendedTimeOut:0,closeButton:true});
+   } catch(err) {
+     console.error('[Đại Phụng tóm tắt]',err);
+     let szNote=''; try { if (lastRaw) { const sz=await sizeOf(getCtx(),lastRaw); szNote=' (bài GM viết ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token'+(sz>0.9*SUMMARY_TOKENS?', có thể bị cắt vì chạm giới hạn':'')+')'; } } catch {}
+     tell('error','Chưa dọn gì, chat còn nguyên. Lỗi: '+String(err?.message||err)+szNote,{timeOut:15000});
+   } finally { try { if(note) toastr.clear(note); } catch {} busy=false; updateCounter(); }
+ }
+
+ // ---- Nút "Nhiệm vụ": gom các bảng nhiệm vụ GM đã in trong chat. Không gọi AI, không sửa chat. ----
+ const BTN_NV = 'Nhiệm vụ';
+ const tidy = s => String(s||'').replace(/[*_`]+/g,'').replace(/\s+/g,' ').trim();
+ const normGoal = s => tidy(s).replace(/^[▸⭐\s:：-]+/u,'').replace(/[\s.。]+$/u,'').toLowerCase();
+ const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+ const QUEST_RE = /(?:📋\s*NHIỆM VỤ[:：]?\s*(?:▸\s*)?|▸\s*)([^▸📍]*?)\s*📍([^▸⏰]*)⏰([^▸🎁]*)🎁([^\n]*)/gu;
+ const CLOSE_RE = /(✅|❌|⛔)\s*(Xong|Hỏng|Huỷ|Hủy)\s*[:：]\s*([\s\S]*?)(?=\n\s*\n|\n\s*(?:✅|❌|⛔|📋|▸|\[)|$)/gu;
+ const STATUS_RE = /\[\s*☯(?:[\s\S]*?🔄\s*\d+\s*\]|[^\]]*\])/gu;
+ function readQuests(chat) {
+   let open = [], loose = [], packetLine = '', status = '';
+   let lastPacket = -1; chat.forEach((m,i) => { if (isPacket(m)) lastPacket = i; });
+   for (let i = Math.max(lastPacket,0); i < chat.length; i++) {
+     const m = chat[i]; if (!m || m.is_user) continue;
+     const text = String(m.mes||'').normalize('NFC');
+     if (isPacket(m)) { const k = text.match(/^[ \t]*Thế giới:[ \t]*(.*)$/mu); packetLine = k ? tidy(k[1].split(/\s\|\s/)[0]) : ''; continue; }
+     const st = [...text.matchAll(STATUS_RE)].pop(); if (st) status = st[0];
+     const turn = (st && st[0].match(/🔄\s*(\d+)/u) || [])[1] || '';
+     for (const c of text.matchAll(CLOSE_RE)) {
+       const goal = normGoal(c[3].replace(/\(\s*\+[^)]*\)\s*$/u,''));
+       if (!goal) continue;
+       let k = open.findIndex(q => q.key === goal);
+       if (k < 0) k = open.findIndex(q => Math.min(q.key.length, goal.length) >= 8 && (q.key.includes(goal) || goal.includes(q.key)));
+       if (k < 0 && open.length === 1) k = 0;
+       if (k >= 0) open.splice(k,1); else loose.push(c[1] + ' ' + c[2] + ': ' + tidy(c[3]));
+     }
+     for (const q of text.matchAll(QUEST_RE)) {
+       const item = { goal: tidy(q[1]), place: tidy(q[2]), time: tidy(q[3].replace(/\([^)]*\)/g,'')), reward: tidy(q[4]), turn };
+       item.key = normGoal(item.goal); if (!item.key) continue;
+       const k = open.findIndex(o => o.key === item.key);
+       if (k >= 0) open[k] = item; else open.push(item);
+     }
+   }
+   const cell = re => { const x = status.match(re); return x ? tidy(x[1]) : ''; };
+   return { open, loose, packetLine, now: { time: cell(/⏳\s*([^|\]]+)/u), day: cell(/📖\s*([^|\]]+)/u), board: cell(/📋\s*([^|\]]+)/u), turn: cell(/🔄\s*([^|\]]+)/u) } };
+ }
+ function questsHtml(r) {
+   const out = ['<div style="text-align:left;line-height:1.5"><b>Nhiệm vụ đang mở</b>'];
+   const now = [r.now.time && '⏳ ' + r.now.time, r.now.day && '📖 ' + r.now.day, r.now.turn && 'lượt ' + r.now.turn].filter(Boolean).join(' · ');
+   if (now) out.push('<p>Hiện tại: ' + esc(now) + '</p>');
+   for (const q of r.open) out.push('<p>▸ ' + esc(q.goal) + '<br>📍 ' + esc(q.place) + '<br>⏰ ' + esc(q.time) + '<br>🎁 ' + esc(q.reward) + (q.turn ? '<br><small>(GM in ở lượt ' + esc(q.turn) + ')</small>' : '') + '</p>');
+   if (r.packetLine) out.push('<p><b>Trong gói ký ức (lúc tóm tắt):</b><br>' + esc(r.packetLine) + '</p>');
+   if (r.loose.length) out.push('<p><b>Đã đóng sau đó:</b><br>' + r.loose.map(esc).join('<br>') + '</p>');
+   if (!r.open.length && !r.packetLine) out.push('<p>Chưa thấy bảng nhiệm vụ nào trong chat.</p>');
+   out.push('<p><small>Gom từ các bảng GM đã in, không gọi AI. Muốn GM in lại bảng thì gõ !nv.</small></p></div>');
+   return out.join('');
+ }
+ async function showQuests() {
+   try {
+     const c = getCtx();
+     if (!c.chatId) { tell('warning','Chưa mở chat nào.'); return; }
+     await c.callGenericPopup(questsHtml(readQuests(c.chat)), c.POPUP_TYPE?.TEXT ?? 1, '', { okButton:'Đóng', allowVerticalScrolling:true });
+   } catch (err) { console.error('[Đại Phụng nhiệm vụ]', err); tell('error','Không mở được bảng nhiệm vụ: ' + String(err?.message||err)); }
+ }
+
+ // ---- Số gieo thật ở cuối lời nhắc. Thẻ đã có macro điền sẵn; đây là lớp dự phòng khi macro chưa chạy. ----
+ const DICE_LABEL = 'Số gieo lượt này';
+ const DICE_OK = /Số gieo lượt này:\s*\d+(?:[ ,]+\d+){3,}/u;
+ const DICE_BAD = /\[Số gieo lượt này:[^\]]*\]/u;
+ function rollLine(n = 10) {
+   const a = new Uint32Array(n); (HOST.crypto || crypto).getRandomValues(a);
+   return '[' + DICE_LABEL + ': ' + Array.from(a, x => x % 100 + 1).join(' ') + ']';
+ }
+ // 1.20: số gieo, dòng nhắc và lệnh OOC gắn vào cuối tin cuối của người chơi trong lời nhắc.
+ const TAIL_MARK='\n\n[Ghi chú của công cụ, không phải lời người chơi]\n';
+ function applyTail(data){
+   try {
+     const items=(data.__dpTail||[]).filter(Boolean); if (!items.length) return;
+     let at=-1; for (let i=data.chat.length-1;i>=0;i--) if (data.chat[i] && data.chat[i].role==='user' && typeof data.chat[i].content==='string') { at=i; break; }
+     const body=items.join('\n');
+     if (at<0) { data.chat.push({ role:'user', content:body }); return; }
+     const m=data.chat[at], k=m.content.indexOf(TAIL_MARK);
+     m.content=(k>=0?m.content.slice(0,k):m.content)+TAIL_MARK+body;
+   } catch (e) { console.warn('[Đại Phụng đuôi lời nhắc]', e); }
+ }
+ function ensureDice(data) {
+   try {
+     if (!data || data.dryRun || !Array.isArray(data.chat) || !data.chat.length) return;
+     const textOf = m => typeof m?.content === 'string' ? m.content : '';
+     if (compacting) {
+       if (!data.chat.some(m => DICE_OK.test(textOf(m)))) {
+         const bad = data.chat.find(m => DICE_BAD.test(textOf(m)));
+         if (bad) bad.content = bad.content.replace(DICE_BAD, rollLine());
+       }
+       return;
+     }
+     // Lấy dòng số gieo ra khỏi chỗ cũ (tin hệ thống của thẻ), đưa xuống đuôi.
+     let line='';
+     for (let i=data.chat.length-1;i>=0;i--) {
+       const m=data.chat[i], t=textOf(m); if (!m || t.includes(TAIL_MARK)) continue;
+       const ok=t.match(/\[?Số gieo lượt này:\s*\d+(?:[ ,]+\d+){3,}\]?/u), bad=ok?null:t.match(DICE_BAD);
+       if (!ok && !bad) continue;
+       if (!line) line=ok ? ok[0] : rollLine();
+       const rest=t.replace(ok?ok[0]:bad[0],'').trim();
+       if (!rest) data.chat.splice(i,1); else m.content=rest;
+     }
+     if (!line) line=rollLine();
+     data.__dpTail=data.__dpTail||[];
+     data.__dpTail.unshift(line, GOIY_NHAC);
+     applyTail(data);
+   } catch (err) { console.warn('[Đại Phụng số gieo]', err); }
+ }
+ const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng 3–10 từ, một việc cụ thể. Bảng 📋 NHIỆM VỤ đặt trong lời kể, đúng lúc nhận việc. Hứa Thất An chỉ tự phản ứng ngắn với NPC (đáp, hỏi lại, gật đầu), không tự làm việc; chỉ dừng chờ người chơi ở quyết định quan trọng.';
+ let counter, fixed={key:null,tokens:0};
+ function ensureCounter(){
+   try{
+     if(counter?.isConnected)return counter;
+     const doc=HOST.document, form=doc.querySelector('#send_form')||doc.querySelector('#send_textarea')?.parentElement;
+     if(!form)return null;
+     counter=doc.getElementById(ID+'-count');
+     if(!counter){counter=doc.createElement('span');counter.id=ID+'-count';counter.style.cssText='display:inline-block;padding:3px 7px;font-size:12px;opacity:.85;cursor:pointer;border-bottom:1px dotted currentColor;';form.appendChild(counter);}
+     if(!counter.dataset.dpClick){
+       counter.dataset.dpClick='1'; counter.tabIndex=0; counter.setAttribute('role','button');
+       counter.setAttribute('aria-label','Mở xác nhận tóm tắt ván Đại Phụng');
+       counter.addEventListener('click', compact);
+       counter.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();compact();}});
+     }
+     return counter;
+   }catch{return null;}
+ }
+ let serial=0;
+ async function realTokens(c,total){
+   try{
+     for(let i=c.chat.length-1;i>=0;i--){
+       const m=c.chat[i]; const it=Number(m?.extra?.prompt_cache?.input_tokens);
+       if(!m || m.is_user || !(it>0)) continue;
+       const after=await c.getTokenCountAsync(c.chat.slice(i).filter(x=>!x.is_system).map(x=>String(x.mes||'')).join('\n'));
+       const ratio=Math.min(3,Math.max(1,it/Math.max(1,total-after)));
+       return {tokens:Math.round(it+after*ratio), exact:true, last:it};
+     }
+   }catch(e){console.warn('[Đại Phụng bộ đếm thật]',e);}
+   return {tokens:Math.round(total*RATIO), exact:false, last:0};
+ }
+ // 1.9: chạm ngưỡng thì tự mở hộp Tóm tắt (hộp xác nhận sẵn có của compact). Huỷ thì đợi thêm 20 tin mới hỏi lại.
+ let asking=false;
+ async function autoAsk(){
+   try {
+     const c=getCtx(); if (busy || asking || !c.chatMetadata || c.groupId) return;
+     const len=c.chat.length, last=Number(c.chatMetadata.dp_hoi_tomtat);
+     if (Number.isFinite(last) && len-last<20 && len>=last) return;
+     c.chatMetadata.dp_hoi_tomtat=len; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {}
+     asking=true; await compact();
+   } catch (e) { console.warn('[Đại Phụng tự nhắc tóm tắt]', e); } finally { asking=false; }
+ }
+ async function updateCounter(){
+   const id=++serial;
+   const c=getCtx(),n=ensureCounter();
+   if(!n)return;
+   try{
+     const char=c.characters?.[c.characterId];
+     const ar=activeRules(c); const key=String(c.characterId)+':'+(char?.description?.length||0)+':'+(ar.online?'on'+ar.text.length:'off')+':'+(canonOnline?canonOnline.id:'thecanon');
+     const wbName=c.chatMetadata?.dp_wb_name||'', wbKey=key+'|'+wbName+'|'+(c.chatMetadata?.dp_wb_hash||'');
+     if(fixed.key!==wbKey){
+       let wbText='';
+       try { const g=thFn('getWorldbook'); if (g && wbName) { const wb=await g(wbName); wbText=(wb||[]).filter(e=>e && e.enabled!==false && e.strategy?.type==='constant').map(e=>String(e.content||'')).join('\n'); } } catch {}
+       fixed={key:wbKey,tokens:await c.getTokenCountAsync(String(ar.text||'')+'\n'+String(char?.data?.system_prompt||'')+'\n'+wbText+'\n'+String(canonOf(c)?.text||''))};
+     }
+     const chatTokens=await c.getTokenCountAsync(c.chat.filter(m=>!m.is_system).map(m=>String(m.mes||'')).join('\n'));
+     if(id!==serial)return;
+     const total=fixed.tokens+chatTokens, ctxLimit=configuredContextLimit(c);
+     const low=ctxLimit>0 && ctxLimit<NEED_CTX, high=false, short=low;
+     // Số thật: app ghi input_tokens của từng lượt GM vào extra.prompt_cache. Lấy lượt gần nhất rồi cộng phần phát sinh sau đó.
+     const real=await realTokens(c,total);
+     if(id!==serial)return;
+     const shown=real.tokens;
+     n.textContent='≈ '+Math.round(shown/1000)+'k / '+Math.round(LIMIT/1000)+'k'+(short?' · ⚠ Ngữ cảnh '+Math.round(ctxLimit/1000)+'k':'');
+     n.style.color=shown>=LIMIT?'#f44336':short?'#e0a040':'';
+     n.style.fontWeight=(shown>=LIMIT||short)?'700':'400';
+     if(shown>=LIMIT) setTimeout(autoAsk,800);
+     n.title=(real.exact?'Số token thật model nhận ở lượt gần nhất ('+Math.round(real.last/1000)+'k) cộng phần mới.':'Chưa có số thật của lượt nào, đang lấy ước tính của app nhân '+RATIO+'.')+' Ước tính của app: '+Math.round(total/1000)+'k (luật + canon '+Math.round(fixed.tokens/1000)+'k, chat '+Math.round(chatTokens/1000)+'k). Chạm để tóm tắt thủ công.'+(low?' Ô Context của ứng dụng đang thấp: đặt từ 320000 trở lên (ví dụ 1000000), không thì lịch sử bị cắt trước khi tới mốc tóm tắt.':high?' Ô Context của ứng dụng đang quá cao: đặt 170000, không thì lời nhắc có thể vượt 250k token và bị Google từ chối.':'');
+   }catch(e){console.warn('[Đại Phụng bộ đếm]',e);}
+ }
+ // 1.21: lề chữ trên điện thoại (chỉ khi đã ẩn avatar).
+ try {
+   const doc=HOST.document, ID_CSS='dp-le-chu';
+   let st=doc.getElementById(ID_CSS); if(!st){ st=doc.createElement('style'); st.id=ID_CSS; (doc.head||doc.documentElement).appendChild(st); }
+   st.textContent=[
+     'body.hideChatAvatars #chat .mes:not(.smallSysMes){padding-left:20px !important;padding-right:8px !important;padding-bottom:18px !important;}',
+     'body.hideChatAvatars #chat .mes.last_mes:not(.smallSysMes){padding-bottom:50px !important;}',
+     'body.hideChatAvatars #chat .mes:not(.smallSysMes) > .mesAvatarWrapper{position:absolute !important;left:8px;bottom:2px;top:auto;display:flex !important;flex-direction:row;align-items:center;gap:8px;width:auto !important;min-width:0 !important;height:auto !important;min-height:0 !important;margin:0 !important;padding:0 !important;z-index:2;pointer-events:none;}',
+     'body.hideChatAvatars #chat .mes:not(.smallSysMes) > .mesAvatarWrapper > *{font-size:11px !important;line-height:14px !important;margin:0 !important;padding:0 !important;text-align:left !important;}',
+     'body.hideChatAvatars #chat .mes .mes_block{padding-left:0 !important;}',
+     'body.hideChatAvatars #chat .mes .mes_text{padding-right:0 !important;}',
+     'body.hideChatAvatars #chat .mes .mes_reasoning_details{margin-right:0 !important;}',
+     'body.hideChatAvatars #chat .mes .mes_media_wrapper{padding-right:0 !important;}'
+   ].join('\n');
+ } catch(e){ console.warn('[Đại Phụng lề chữ]',e); }
+ try { HOST.__DaiPhungHide100kObserver?.disconnect?.(); HOST.__DaiPhungHide100kObserver=null; } catch {}   // 1.20: bỏ phần ẩn bộ đếm 100k (quét cả trang mỗi lần trang đổi)
+ try {
+   const c=getCtx(),{SlashCommandParser,SlashCommand}=c;
+   if(SlashCommandParser?.addCommandObject && SlashCommand?.fromProps)
+     SlashCommandParser.addCommandObject(SlashCommand.fromProps({name:'dptomtat', callback:async()=>{await compact();return '';},
+       helpString:'Đại Phụng: mở xác nhận tóm tắt ván, sao lưu rồi thay lịch sử bằng gói ký ức.'}));
+ } catch(e){console.warn('[Đại Phụng lệnh /dptomtat]',e);}
+ try {eventOn(getButtonEvent(BTN),compact);}catch(e){console.error('nút Tóm tắt',e);}
+ try {eventOn(getButtonEvent(BTN_NV),showQuests);}catch(e){console.error('nút Nhiệm vụ',e);}
+ try {if(tavern_events.CHAT_COMPLETION_PROMPT_READY)eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY,rulesPrompt);}catch(e){console.warn('[Đại Phụng luật online]',e);}
+ loadRulesOnline().then(()=>{ try { fixed.key=null; updateCounter(); } catch {} });
+ loadCanonOnline().then(()=>{ try { fixed.key=null; updateCounter(); } catch {} });
+ try {if(tavern_events.CHAT_COMPLETION_PROMPT_READY)eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY,ensureDice);}catch(e){console.warn('[Đại Phụng số gieo]',e);}
+ try {
+   for(const ev of [tavern_events.MESSAGE_RECEIVED,tavern_events.MESSAGE_SENT,tavern_events.CHAT_CHANGED,tavern_events.MESSAGE_DELETED,tavern_events.MESSAGE_UPDATED].filter(Boolean)){
+     try {eventOn(ev,()=>setTimeout(updateCounter,500));}catch{}
+   }
+ } catch {}
+ setTimeout(updateCounter,1500);
+ // ---- 1.6: nút cho dòng 💡 Gợi ý ở lượt GM cuối. Bấm thì gửi đúng con số đó; luật GM coi tin chỉ có một con số là chọn hướng mang số đó. ----
+ const GOIY_CLS='dp-goiy-nut';
+ function parseGoiY(text){
+   const lines=String(text||'').split('\n'), at=lines.map(l=>/💡/u.test(l)).lastIndexOf(true);
+   if(at<0) return [];
+   // GM có lúc in mỗi hướng một dòng ngay dưới dòng 💡: gom các dòng 1. 2. 3. đó lại.
+   let line=lines[at];
+   for(let k=at+1;k<lines.length && k<=at+6;k++){ const l=lines[k].trim(); if(!l) continue; if(/^(?:[-*•]\s*)?\*{0,2}[1-9][.)．]/u.test(l)) line+=' '+l.replace(/^[-*•]\s*/u,''); else break; }
+   const body=line.replace(/\*\*|__|`/g,'').replace(/^[^💡]*💡\s*(?:G[ợơ]i\s*ý)?\s*[:：]?/iu,' ');
+   const parts=body.split(/(?:^|[\s·|;,])([1-9])[.)．]\s+/u), out=[];
+   for(let i=1;i+1<parts.length;i+=2){ const t=parts[i+1].replace(/[\s·|;,]+$/u,'').trim(); if(t) out.push({n:parts[i],t}); }
+   return out.slice(0,3);
+ }
+ function lastGmIndex(c){ for(let i=c.chat.length-1;i>=0;i--){ const m=c.chat[i]; if(!m||m.is_system) continue; return m.is_user?-1:i; } return -1; }
+ function sendNumber(n){
+   try{
+     const doc=HOST.document, ta=doc.querySelector('#send_textarea');
+     if(!ta) return;
+     ta.value=String(n); ta.dispatchEvent(new HOST.Event('input',{bubbles:true}));
+     doc.querySelectorAll('.'+GOIY_CLS).forEach(e=>e.remove());
+     (doc.querySelector('#send_but')||{click(){}}).click();
+   }catch(e){console.warn('[Đại Phụng nút gợi ý]',e);}
+ }
+ function goiYHost(doc){
+   // Chỗ cố định: ngay trên ô nhập (#send_form). Không có thì nổi ở đáy màn hình.
+   const form=doc.querySelector('#send_form');
+   let box=doc.querySelector('.'+GOIY_CLS);
+   if(!box){ box=doc.createElement('div'); box.className=GOIY_CLS; }
+   if(form && form.parentNode){ if(box.parentNode!==form.parentNode || box.nextSibling!==form) form.parentNode.insertBefore(box, form); box.style.cssText='display:flex;flex-wrap:wrap;gap:6px;padding:4px 8px;'; }
+   else if(!box.parentNode){ doc.body.appendChild(box); box.style.cssText='position:fixed;left:8px;right:8px;bottom:140px;z-index:3000;display:flex;flex-wrap:wrap;gap:6px;'; }
+   return box;
+ }
+ let goiYKey='';
+ function renderGoiY(){
+   try{
+     const c=getCtx(), doc=HOST.document;
+     const i=lastGmIndex(c), opts=i<0?[]:parseGoiY(c.chat[i].mes);
+     const key=String(c.chatId||'')+'|'+i+'|'+opts.map(o=>o.t).join('|');
+     const had=doc.querySelector('.'+GOIY_CLS);
+     if(!opts.length){ if(had) had.remove(); goiYKey=''; return; }
+     if(had && key===goiYKey && had.childElementCount===opts.length){ goiYHost(doc); return; }
+     const box=goiYHost(doc); box.textContent=''; goiYKey=key;
+     for(const o of opts){
+       const b=doc.createElement('button'); b.type='button'; b.className='menu_button';
+       b.style.cssText='width:auto;flex:1 1 30%;margin:0;padding:6px 10px;font-size:0.95em;white-space:normal;text-align:left;';
+       b.textContent=o.t; b.title='Gửi: '+o.t;
+       b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();sendGoiY(o.t);});
+       box.appendChild(b);
+     }
+   }catch(e){console.warn('[Đại Phụng nút gợi ý]',e);}
+ }
+ function sendGoiY(text){
+   try{
+     const doc=HOST.document, ta=doc.querySelector('#send_textarea');
+     if(!ta) return;
+     // Gợi ý ghi lệnh bằng dấu / (vd /skip); trên app dấu / là lệnh của app nên đổi sang dấu ! như luật thẻ.
+     ta.value=String(text).replace(/^\s*\//,'!'); ta.dispatchEvent(new HOST.Event('input',{bubbles:true}));
+     doc.querySelectorAll('.'+GOIY_CLS).forEach(e=>e.remove()); goiYKey='';
+     (doc.querySelector('#send_but')||{click(){}}).click();
+   }catch(e){console.warn('[Đại Phụng nút gợi ý]',e);}
+ }
+ try {
+   for(const ev of [tavern_events.CHARACTER_MESSAGE_RENDERED,tavern_events.USER_MESSAGE_RENDERED,tavern_events.CHAT_CHANGED,tavern_events.MESSAGE_DELETED,tavern_events.MESSAGE_UPDATED,tavern_events.MESSAGE_SWIPED,tavern_events.MESSAGE_EDITED,tavern_events.MORE_MESSAGES_LOADED].filter(Boolean)){
+     try {eventOn(ev,()=>{ try{HOST.document.querySelectorAll('.'+GOIY_CLS).forEach(e=>e.remove());}catch{} });}catch{}
+   }
+   if(tavern_events.GENERATION_STARTED) eventOn(tavern_events.GENERATION_STARTED,()=>{try{HOST.document.querySelectorAll('.'+GOIY_CLS).forEach(e=>e.remove());}catch{}});
+ } catch {}
+ try { if (HOST.__dpGoiYTimer) { HOST.clearInterval(HOST.__dpGoiYTimer); HOST.__dpGoiYTimer=null; } HOST.document.querySelectorAll('.dp-goiy-nut').forEach(e=>e.remove()); } catch {}
+ // 1.11: nút trong lượt GM do bộ lọc hiển thị của thẻ dựng (.dp-goiy-btn; app có thể thêm tiền tố custom-). Bắt cú bấm ở cả trang, kể cả khi khung chat nằm trong shadow DOM.
+ // Gập mọi khung 💡 Gợi ý đang mở (tìm cả trong shadow DOM).
+ function closeGoiY(){
+   try {
+     const seen=new Set();
+     const walk=root=>{ if(!root || seen.has(root)) return; seen.add(root);
+       root.querySelectorAll('details').forEach(d=>{ if([...d.classList].some(k=>/(^|-)dp-goiy$/.test(k))) d.removeAttribute('open'); });
+       root.querySelectorAll('*').forEach(e=>{ if(e.shadowRoot) walk(e.shadowRoot); }); };
+     walk(HOST.document);
+   } catch(e){ console.warn('[Đại Phụng gập gợi ý]', e); }
+ }
+ try { for (const ev of [tavern_events.MESSAGE_SENT, tavern_events.USER_MESSAGE_RENDERED].filter(Boolean)) eventOn(ev, ()=>{ closeGoiY(); setTimeout(closeGoiY,300); }); } catch {}
+ function onGoiYClick(ev){
+   try {
+     const path=typeof ev.composedPath==='function'?ev.composedPath():[ev.target];
+     const el=path.find(n=>n && n.classList && [...n.classList].some(k=>/(^|-)dp-goiy-btn$/.test(k)));
+     if(!el) return;
+     ev.preventDefault(); ev.stopPropagation();
+     const text=String(el.textContent||'').replace(/\s+/g,' ').trim(); if(!text) return;
+     closeGoiY(); sendGoiY(text);
+   } catch(e){ console.warn('[Đại Phụng nút gợi ý]', e); }
+ }
+ try { const doc=HOST.document; if (HOST.__dpGoiYClick) doc.removeEventListener('click',HOST.__dpGoiYClick,true); doc.addEventListener('click',onGoiYClick,true); HOST.__dpGoiYClick=onGoiYClick; } catch (e) { console.warn('[Đại Phụng nút gợi ý]', e); }
+
+ // ==== 1.7: SỔ TRÍ NHỚ NPC ====
+ // Dựng lại mỗi lần từ chính chat: gói ký ức gần nhất (hồ sơ [2.], GM SECRET, 【GM笔记】) + 【暗记】 của các lượt GM sau gói.
+ // Không lưu riêng, nên xoá, vuốt, sửa lượt thì sổ tự khớp. Không gọi AI.
+ const SU_MAX = 60;
+ const PACKET_MARK = 'KHÔI PHỤC TIẾN TRÌNH', SEC2 = '[2. HỒ SƠ NHÂN VẬT]';
+ const KEY_LINE = /^[\s>*`•\-]*(在场|线目|意|知|线|底|伏|判|价|秘|诺|场|事)\s*[:：]\s*(.*?)[\s*`]*$/u;
+ const AJ_BLOCK = /【暗记】[\s\S]*?(?=\n[ \t]*(?:\*\*|`|>)?[ \t]*(?:🔁|💡|\[☯|📋)|$)/u;
+ const AJ_STRIP = /\n?[ \t]*(?:\*\*|`)?【暗记】[\s\S]*?(?=\n[ \t]*(?:\*\*|`|>)?[ \t]*(?:🔁|💡|\[☯|📋)|$)/gu;
+ const NPC_HEAD = /^\s*(?:[-•*]\s*)?NPC\s*[:：]\s*(.+)$/u;
+ const ZH_IN = /[（(]\s*([㐀-鿿豈-﫿·・]{1,16})\s*[)）]/u;
+ const lowerNFC = t => String(t||'').normalize('NFC').toLowerCase();
+ const splitNames = v => String(v||'').split(/[、，,；;\s]+/u).map(x=>x.trim()).filter(x=>x && x!=='无');
+ function keyLines(text) {
+   const out=[];
+   for (const raw of String(text||'').split('\n')) { const m=raw.match(KEY_LINE); if (m && m[2]) out.push({k:m[1], v:m[2].trim()}); }
+   return out;
+ }
+ function anjiOf(text) { const m=String(text||'').match(AJ_BLOCK); return m ? keyLines(m[0].replace(/^【暗记】/u,'\n')) : []; }
+ function packetNpcs(text) {
+   const i=text.indexOf(SEC2); if (i<0) return null;
+   let j=text.slice(i+SEC2.length).search(/\n[ \t]*\[(?:\d+\.|PHỤ LỤC)/u); j = j<0 ? text.length : i+SEC2.length+j;
+   const sec=text.slice(i,j), lines=sec.split('\n'), npcs=[]; let cur=null, head=[];
+   for (const ln of lines) {
+     const m=ln.match(NPC_HEAD);
+     if (m) { const zh=(m[1].match(ZH_IN)||[])[1]||''; const vi=m[1].split(/[（(|]/u)[0].trim(); const al=(m[1].match(/Gọi là\s*[:：]\s*([^|]+)/iu)||[])[1]||'';
+       cur={zh, vi, alias:al.split(/[,，、;/]+/u).map(x=>x.trim()).filter(x=>x && !/^(không|chưa)/iu.test(x)), head:ln.trim(), body:[ln]}; npcs.push(cur); continue; }
+     if (cur) { cur.body.push(ln); if (!cur.brief && /^[ •*-]*Tóm lược[ ]*[:：]/iu.test(ln)) cur.brief=ln.trim(); } else head.push(ln);
+   }
+   npcs.forEach(n=>{ n.body=n.body.join('\n').trimEnd(); n.short=n.head+(n.brief?NL1+'    '+n.brief:''); });
+   return { start:i, end:j, head:head.join('\n'), npcs };
+ }
+ function buildMemory(chat) {
+   chat = Array.isArray(chat) ? chat : [];
+   let p=-1; chat.forEach((m,i)=>{ const t=String(m?.mes||''); if (t.includes(PACKET_MARK) && t.includes(SEC2)) p=i; });
+   const mem={ packetIndex:p, packet:null, npc:{}, chung:{秘:'',诺:'',线目:'',场:''}, xian:{}, di:[], fu:[], zhiChung:[], su:[], gm:[] };
+   const npc = (zh, vi) => { const k=zh||vi; if (!k) return null; if (!mem.npc[k]) mem.npc[k]={zh:zh||'', vi:vi||'', alias:[], base:'', y:'', zhi:[], tc:'', last:-1}; return mem.npc[k]; };
+   const nameOf = v => { const m=String(v).match(/^([^：:｜|]{1,12}?)\s*[：:｜|]/u); return m ? m[1].trim() : ''; };
+   const apply = (lines, at) => {
+     for (const {k,v} of lines) {
+       if (k==='意') { const n=nameOf(v); const r=n && npc(n); if (r) { r.y=v.slice(v.search(/[：:｜|]/u)+1).trim(); r.last=at; } }
+       else if (k==='知') { const n=nameOf(v); const r=n && npc(n); if (r) { r.zhi.push(v.slice(v.search(/[：:｜|]/u)+1).trim()); r.zhi=r.zhi.slice(-8); r.last=at; } else { mem.zhiChung.push(v); mem.zhiChung=mem.zhiChung.slice(-6); } }
+       else if (k==='在场') { const n=(v.match(/^([^至离｜|：:]{1,12})/u)||[])[1]; const r=n && npc(n.trim()); if (r) { r.tc=v; r.last=at; } }
+       else if (k==='线') { const code=v.split(/[｜|]/u)[0].trim(); if (!code) continue; if (/已结/u.test(v)) delete mem.xian[code]; else mem.xian[code]=v; }
+       else if (k==='底') { mem.di.push(v); mem.di=mem.di.slice(-8); }
+       else if (k==='伏') { mem.fu.push(v); mem.fu=mem.fu.slice(-8); }
+       else if (k==='事') { if (v && v!=='无') { mem.su.push(v); mem.su=mem.su.slice(-SU_MAX); } }
+       else if (k in mem.chung) mem.chung[k]=v;
+     }
+   };
+   if (p>=0) {
+     const text=String(chat[p].mes||''); const pk=packetNpcs(text); mem.packet=pk;
+     if (pk) for (const n of pk.npcs) { const r=npc(n.zh, n.vi); if (r) { r.vi=r.vi||n.vi; r.zh=r.zh||n.zh; r.alias=n.alias; r.base=n.body; } }
+     apply(keyLines(text.slice(text.indexOf('GM SECRET')>=0 ? text.indexOf('GM SECRET') : text.length)), p);
+     const gn=text.indexOf('【GM笔记】'); if (gn>=0) apply(keyLines(text.slice(gn).replace(/[;；]\s*(?=(?:在场|线目|意|知|线|底|伏|秘|诺|场)\s*[:：])/gu,'\n')), p);
+   }
+   for (let i=Math.max(0,p+1); i<chat.length; i++) { const m=chat[i]; if (!m || m.is_user || m.is_system) continue; const a=anjiOf(m.mes); if (a.length) { apply(a, i); mem.gm.push(i); } }
+   return mem;
+ }
+ function presentKeys(mem, chat) {
+   const keys=new Set(), recent=mem.gm.slice(-2);
+   for (const n of splitNames(mem.chung.场)) if (mem.npc[n]) keys.add(n);
+   for (const [k,r] of Object.entries(mem.npc)) { if (r.last>=0 && recent.includes(r.last)) keys.add(k); }
+   const lastUser=[...chat].reverse().find(m=>m && m.is_user && !String(m.mes||'').includes(PACKET_MARK));
+   const lastGm=[...chat].reverse().find(m=>m && !m.is_user && !m.is_system);
+   const text=lowerNFC((lastUser?.mes||'')+'\n'+(lastGm?.mes||''));
+   for (const [k,r] of Object.entries(mem.npc)) {
+     const names=[r.zh, r.vi, ...r.alias].filter(x=>x && x.length>=2);
+     if (names.some(n=>text.includes(lowerNFC(n)))) keys.add(k);
+   }
+   return keys;
+ }
+ const label = r => r.vi && r.zh ? r.vi+'（'+r.zh+'）' : (r.vi||r.zh);
+ function memoryText(mem, keys, full) {
+   const L=['[SỔ TRÍ NHỚ GM — công cụ ghép từ gói ký ức và 【暗记】 các lượt trước. Dữ liệu nội bộ của GM như 【暗记】: không phải lời người chơi, không in ra, không nhắc tới. 【暗记】 cũ đã gộp vào đây; lượt này vẫn in 【暗记】 như luật.]'];
+   const cl=chinhLines(mem); if (cl.length) { L.push('Đính chính của người chơi (luôn đúng; đứng trên hồ sơ, 【暗记】 cũ và canon; số # dùng cho 正#n):'); cl.forEach(x=>L.push(x)); }
+   const ns=notesOf(); if (ns.length) { L.push('Lưu ý ngoài vai người chơi đã dặn về cách chơi, cách viết, luôn tuân theo:'); ns.forEach((n,i)=>L.push('  '+(i+1)+'. '+n.t+(n.turn?' (dặn ở Turn '+n.turn+')':''))); }
+   L.push('暗记汇总：');
+   for (const k of ['秘','诺','线目','场']) L.push(k+'：'+(mem.chung[k]||'无'));
+   for (const v of Object.values(mem.xian)) L.push('线：'+v);
+   if (mem.di.length) L.push('底：'+mem.di.join('；'));
+   if (mem.fu.length) L.push('伏：'+mem.fu.join('；'));
+   if (mem.zhiChung.length) L.push('知：'+mem.zhiChung.join('；'));
+   if (mem.su.length) { L.push('近事（旧→新，自记忆包之后）：'); mem.su.forEach(x=>L.push('  '+x)); }
+   const pick=Object.entries(mem.npc).filter(([k])=>full || keys.has(k));
+   if (pick.length) {
+     L.push(full ? '— Hồ sơ động của mọi NPC (từ 【暗记】) —' : '— NPC đang có mặt hoặc vừa được nhắc: điều GM đang nắm (từ 【暗记】; hồ sơ nền nằm trong gói ký ức) —');
+     for (const [,r] of pick) {
+       const parts=[]; if (r.y) parts.push('意：'+r.y); if (r.zhi.length) parts.push('知：'+r.zhi.join('；')); if (r.tc) parts.push('在场：'+r.tc);
+       if (!parts.length) continue;
+       L.push('◆ '+label(r)); parts.forEach(x=>L.push('  '+x));
+     }
+   }
+   const others=Object.values(mem.npc).filter(r=>!r.base && !full && !keys.has(r.zh||r.vi));
+   if (others.length) L.push('NPC khác đã gặp (chưa có hồ sơ nền): '+others.map(label).join('、'));
+   return L.join('\n');
+ }
+ function trimPacket(content, mem, keys) {
+   const pk=mem.packet; if (!pk || !pk.npcs.length) return content;
+   const i=content.indexOf(SEC2); if (i<0) return content;
+   let j=content.slice(i+SEC2.length).search(/\n[ \t]*\[(?:\d+\.|PHỤ LỤC)/u); j = j<0 ? content.length : i+SEC2.length+j;
+   const kept=pk.npcs.map(n=>keys.has(n.zh||n.vi) ? n.body : n.short);
+   const sec=pk.head.trimEnd()+'\n'+kept.join('\n')+'\n(Công cụ cất hồ sơ đầy đủ của NPC không có mặt; trên đây chỉ còn dòng NPC: của họ. Khi họ xuất hiện, hồ sơ được gửi lại đầy đủ.)';
+   return content.slice(0,i)+sec+content.slice(j);
+ }
+ const MINI_LINE=/^[ \t]*(?:\*\*)?\[☯[^\n]*\n?/gmu, GOIY_LINE=/^[ \t]*(?:\*\*)?💡[^\n]*\n?(?:[ \t]*(?:[-*•][ \t]*)?\*{0,2}[1-9][.)．][^\n]*\n?)*/gmu, LOOP_LINE=/^[ \t]*(?:\*\*)?🔁[^\n]*\n?(?:[ \t]*[-•][^\n]*\n?)*/gmu;
+ let lastMemory='', oocFor=null;   // oocFor={idx,text,old,ids}: lệnh viết lại đang bám vào lượt GM số idx, tới khi người chơi gửi tin mới
+ const turnNow=c=>{ for (let i=c.chat.length-1;i>=0;i--) { const m=c.chat[i]; if (!m || m.is_user || m.is_system) continue; const mm=[...String(m.mes||'').matchAll(/\[☯[^\n]*?(?:Turn|🔄)\s*(\d+)/gu)].pop(); if (mm) return Number(mm[1]); } return 0; };
+ // ---- Đính chính của người chơi (dòng 正 do GM ghi ở lượt viết lại) ----
+ const chinhOf=()=>{ try { const x=getCtx().chatMetadata?.dp_chinh; return x && Array.isArray(x.list) ? x : {seq:0, list:[]}; } catch { return {seq:0, list:[]}; } };
+ function saveChinh(x){ const c=getCtx(); if (!c.chatMetadata) return; c.chatMetadata.dp_chinh=x; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+ const CHINH_LINE=/^[\s>*`•\-]*正\s*(?:[#＃]\s*(\d+))?\s*[:：]\s*(.+?)[\s*`]*$/u;
+ const normTxt=t=>lowerNFC(String(t||'')).replace(/[^\p{L}\p{N}]+/gu,'');
+ function npcKeyOf(name, mem){
+   const n=lowerNFC(String(name||'').replace(/[（(].*$/u,'').trim()); if (!n || /^(chung|通用|全局|无)$/u.test(n)) return '';
+   for (const [k,r] of Object.entries(mem.npc)) { if ([r.zh, r.vi, ...(r.alias||[])].some(x=>x && lowerNFC(x)===n)) return k; }
+   const zh=(String(name).match(/[㐀-鿿]{2,}/u)||[])[0]; if (zh && mem.npc[zh]) return zh;
+   return '';
+ }
+ function parseChinh(mes){
+   const blk=String(mes||'').match(AJ_BLOCK); if (!blk) return [];
+   const out=[];
+   for (const raw of blk[0].split('\n')) { const m=raw.match(CHINH_LINE); if (!m) continue;
+     const id=m[1]?Number(m[1]):0; let v=m[2].trim();
+     if (/^(xo[aá]|xoá|xóa|删除?|bỏ)$/iu.test(v)) { if (id) out.push({id, del:true}); continue; }
+     const cut=v.search(/[｜|]/u); let name='chung', t=v;
+     if (cut>0 && cut<=40) { name=v.slice(0,cut).trim(); t=v.slice(cut+1).trim(); }
+     if (/^(xo[aá]|xoá|xóa|删除?|bỏ)$/iu.test(t)) { if (id) out.push({id, del:true}); continue; }
+     if (t.length>=6) out.push({id, name, t});
+   }
+   return out;
+ }
+ // Áp các dòng 正 của một lượt viết lại. prevIds: các dòng do chính lệnh OOC này thêm ở lần viết trước (gen lại thì thay chứ không cộng thêm).
+ function applyChinh(lines, mem, turn, prevIds){
+   const x=chinhOf(); let list=x.list.slice(), seq=Number(x.seq)||0; const added=[], log=[];
+   const fresh=lines.filter(l=>!l.del && !l.id);
+   if (fresh.length && prevIds && prevIds.length) list=list.filter(e=>!prevIds.includes(e.id));
+   for (const l of lines) {
+     if (l.del) { const n=list.length; list=list.filter(e=>e.id!==l.id); if (list.length<n) log.push('bỏ #'+l.id); continue; }
+     const key=npcKeyOf(l.name, mem), npc=key?'':(/^(chung|通用|全局|无)$/iu.test(l.name)?'':l.name);
+     if (l.id) { const e=list.find(e=>e.id===l.id); if (e) { e.t=l.t; e.key=key; e.npc=npc; e.turn=turn; log.push('sửa #'+l.id+': '+l.t); added.push(e.id); continue; } }
+     const nt=normTxt(l.t);
+     if (list.some(e=>e.key===key && (e.npc||'')===npc && (normTxt(e.t)===nt || normTxt(e.t).includes(nt)))) continue;   // trùng hoặc nằm gọn trong dòng đã có
+     list=list.filter(e=>!(e.key===key && (e.npc||'')===npc && nt.includes(normTxt(e.t))));                              // dòng cũ nằm gọn trong dòng mới thì thay
+     const id=++seq; list.push({id, key, npc, t:l.t, turn}); added.push(id); log.push('#'+id+': '+l.t);
+   }
+   saveChinh({seq, list}); memCache.key='';
+   return {added, log};
+ }
+ const chinhName=(e, mem)=>e.key && mem.npc[e.key] ? label(mem.npc[e.key]) : (e.npc||'chung');
+ function chinhLines(mem){ return chinhOf().list.map(e=>'  #'+e.id+' ['+chinhName(e,mem)+'] '+e.t+(e.turn?' (Turn '+e.turn+')':'')); }
+ function migrateNotes(){ try { const ns=notesOf(); const keep=ns.filter(n=>n && n.turn!==undefined); if (keep.length!==ns.length) { saveNotes(keep); tell('info','Đã bỏ '+(ns.length-keep.length)+' lưu ý OOC kiểu cũ (lưu nguyên câu, thiếu ngữ cảnh).',{timeOut:8000}); } } catch {} }
+ function onOocReceived(id){
+   try {
+     if (!oocFor) return; const c=getCtx(), i=oocFor.idx, m=c.chat[i];
+     if (typeof id==='number' && id!==i) return;
+     if (!m || m.is_user || /^\s*\[API Error\]/i.test(String(m.mes||''))) return;
+     const sig=normTxt(m.mes).slice(0,200)+'|'+String(m.mes||'').length; if (oocFor.sig===sig || (!oocFor.fresh && String(m.mes||'')===oocFor.oldRaw)) return; oocFor.sig=sig;
+     dropOldSwipe(c, i);
+     const lines=parseChinh(m.mes), mem=buildMemory(c.chat);
+     if (!lines.length) { tell('info','GM đã viết lại lượt trước. Không có đính chính nào được ghi (lời dặn chỉ dùng cho lượt này).',{timeOut:7000}); return; }
+     const r=applyChinh(lines, mem, turnNow(c), oocFor.ids); oocFor.ids=r.added;
+     tell('success', r.log.length ? 'GM đã viết lại và ghi đính chính: '+r.log.join(' · ') : 'GM đã viết lại; đính chính trùng với dòng đã có nên không ghi thêm.', {timeOut:12000});
+   } catch (e) { console.warn('[Đại Phụng đính chính]', e); }
+ }
+ try { if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, (id)=>setTimeout(()=>onOocReceived(Number.isFinite(Number(id))?Number(id):undefined),400));
+       for (const ev of [tavern_events.MESSAGE_SENT, tavern_events.CHAT_CHANGED].filter(Boolean)) eventOn(ev, ()=>{ oocFor=null; }); } catch (e) { console.warn('[Đại Phụng đính chính]', e); }
+ const notesOf=()=>{ try { const n=getCtx().chatMetadata?.dp_notes; return Array.isArray(n)?n:[]; } catch { return []; } };
+ function saveNotes(list){ const c=getCtx(); if (!c.chatMetadata) return; c.chatMetadata.dp_notes=list; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+ // 1.38: gói kiểu cũ chép lời dặn của người chơi vào mục [5.]; chuyển một lần (mỗi chat) các dòng đó sang danh sách Lưu ý ngoài vai để sửa, xoá, rà được.
+ function sec5Lines(text){
+   const L=String(text||'').split('\n'); const a=L.findIndex(l=>/^\s*\[5\./u.test(l)); if (a<0) return [];
+   const out=[];
+   for (let i=a+1;i<L.length;i++) { const l=L[i].trim(); if (/^\[(?:\d+\.|PHỤ LỤC)/u.test(l) || /^```/.test(l) || /^===.*===$/.test(l)) break;
+     const t=l.replace(/^[-–•*]\s*/u,'').trim(); if (t.length<8 || /^(không( có)?|không rõ|chưa có|无)[.。]?$/iu.test(t)) continue; out.push(t); }
+   return out;
+ }
+ function migrateSec5(){
+   try {
+     const c=getCtx(); if (!c.chatMetadata || c.chatMetadata.dp_sec5_moved) return 0;
+     const mem=buildMemory(c.chat); if (mem.packetIndex<0) return 0;
+     const lines=sec5Lines(c.chat[mem.packetIndex].mes), list=notesOf().slice(), have=[...list.map(n=>normTxt(n.t)), ...chinhOf().list.map(e=>normTxt(e.t))];
+     let n=0;
+     for (const t of lines) { const k=normTxt(t); if (!k || have.some(h=>h===k || h.includes(k) || k.includes(h))) continue; list.push({t, at:Date.now()+n, turn:0, src:'goi'}); have.push(k); n++; }
+     c.chatMetadata.dp_sec5_moved=true; saveNotes(list);
+     if (n) tell('info','Đã chuyển '+n+' dòng ở mục 5 của gói ký ức sang Lưu ý ngoài vai (xem, sửa, xoá ở nút Trí nhớ).',{timeOut:10000});
+     return n;
+   } catch (e) { console.warn('[Đại Phụng chuyển mục 5]', e); return 0; }
+ }
+ function memoryPrompt(data) {
+   try {
+     migrateSec5();
+     if (!data || data.dryRun || !Array.isArray(data.chat) || !data.chat.length) return;
+     migrateNotes();
+     const c=getCtx(), mem=buildMemory(c.chat), keys=presentKeys(mem, c.chat), full=compacting;
+     const asst=[]; data.chat.forEach((m,i)=>{ if (m && m.role==='assistant' && typeof m.content==='string') asst.push(i); });
+     if (full) asst.forEach(idx=>{ data.chat[idx].content=data.chat[idx].content.replace(GOIY_LINE,''); });
+     if (!full) asst.forEach((idx,n)=>{ const back=asst.length-1-n; let t=data.chat[idx].content;
+       if (back>=2) t=t.replace(AJ_STRIP,'');
+       t=t.replace(GOIY_LINE,'');
+       if (back>=1) t=t.replace(MINI_LINE,'').replace(LOOP_LINE,'');
+       data.chat[idx].content=t.replace(/\n{3,}/g,'\n\n').trimEnd(); });
+     insertCanon(data);
+     packetInPrompt(data, mem, keys, full);
+     if (oocFor && c.chat.length>oocFor.idx+1) oocFor=null;      // đã có tin mới sau lượt đó
+     if (oocFor && !full) { data.__dpTail=data.__dpTail||[]; data.__dpTail.push(oocFor.fresh
+       ? '[LỆNH NGOÀI VAI của người chơi: '+oocFor.text+'\nLượt GM trả lời tin cuối của người chơi phải theo lời dặn này. Không nhắc tới lệnh này trong lời kể. Nếu lời dặn là đính chính sự thật thì ghi dòng 正 trong 【暗记】 như luật; chỉ là lời dặn về cách viết thì không ghi 正.]'
+       : '[LỆNH NGOÀI VAI của người chơi: '+oocFor.text+'\nNgười chơi yêu cầu viết lại lượt GM trả lời tin cuối của người chơi. Bản cũ của lượt đó (chỉ để biết phải sửa gì; KHÔNG phải diễn biến đã xảy ra, không kể tiếp từ nó):\n«\n'+oocFor.old+'\n»\nViết lại lượt đó theo lời người chơi: hoàn tác hệ quả của bản cũ, giữ cùng số Turn, in đủ 【暗记】, 💡 Gợi ý và Mini-Status như luật. Không nhắc tới lệnh này trong lời kể. Nếu lời người chơi là đính chính sự thật thì ghi dòng 正 trong 【暗记】 như luật; chỉ là lời dặn về cách viết thì không ghi 正.]'); applyTail(data); }
+     const hasAny=Object.keys(mem.npc).length || Object.values(mem.chung).some(Boolean) || Object.keys(mem.xian).length || mem.su.length || notesOf().length || chinhOf().list.length;
+     if (!hasAny) return;
+     lastMemory=memoryText(mem, keys, full);
+     let at=-1; for (let i=data.chat.length-1;i>=0;i--) if (data.chat[i]?.role==='user') { at=i; break; }
+     const msg={ role:'system', content:lastMemory };
+     if (at<0) data.chat.push(msg); else data.chat.splice(at,0,msg);
+     applyTail(data);
+   } catch (err) { console.warn('[Đại Phụng trí nhớ]', err); }
+ }
+ // ==== 1.36: NÚT TRÍ NHỚ: SỬA, XOÁ, RÀ LẠI ĐÍNH CHÍNH VÀ LƯU Ý ====
+ let khungNho=null, raState=[];
+ function dongKhungNho(){ if (khungNho) { khungNho.remove(); khungNho=null; } }
+ async function hoiSua(title, cur){ const c=getCtx(); try { const v=await c.callGenericPopup('<b>'+esc(title)+'</b>', c.POPUP_TYPE.INPUT ?? 3, cur, {okButton:'Lưu',cancelButton:'Hủy',rows:4}); return (v===false||v===null||v===undefined)?null:String(v).trim(); } catch { return null; } }
+ function doiChinh(id, t){ const x=chinhOf(), list=x.list.slice(), i=list.findIndex(e=>e.id===id); if (i<0) return false; if (t===null) list.splice(i,1); else list[i]=Object.assign({},list[i],{t}); saveChinh({seq:x.seq, list}); memCache.key=''; return true; }
+ function doiLuuY(i, cu, t){ const list=notesOf().slice(); if (!list[i] || list[i].t!==cu) return false; if (t===null) list.splice(i,1); else list[i]=Object.assign({},list[i],{t}); saveNotes(list); return true; }
+ function parseRa(text){
+   const out=[];
+   for (const raw of String(text||'').normalize('NFC').split(NL1)) {
+     const m=raw.match(/^[ >*`•-]*([DL])[ ]*([0-9]+)[ ]*[｜|][ ]*(xo[aá]|xóa|sửa|sua)[ ]*[｜|][ ]*(.+)/iu); if (!m) continue;
+     const del=!/^s/iu.test(m[3]); let why=m[4], moi=''; while (why && ' *`'.includes(why.slice(-1))) why=why.slice(0,-1);
+     if (!del) { const k=why.search(/[｜|]/u); if (k<0) continue; moi=why.slice(k+1).trim(); why=why.slice(0,k).trim(); if (moi.length<4) continue; }
+     out.push({loai:m[1].toUpperCase(), so:Number(m[2]), del, why, moi});
+   }
+   return out;
+ }
+ async function raLai(){
+   const c=getCtx(), mem=buildMemory(c.chat), dc=chinhOf().list, ns=notesOf();
+   if (!dc.length && !ns.length) { tell('info','Chưa có đính chính hay lưu ý nào để rà.'); return null; }
+   if (busy) { tell('info','Đang bận việc khác, chờ xong rồi rà.'); return null; }
+   const L=['[LỆNH HỆ THỐNG: RÀ LỜI DẶN]',
+     'Dưới đây là các đính chính (mã D) và lưu ý ngoài vai (mã L) người chơi đã dặn từ trước. Đối chiếu từng dòng với tình trạng hiện tại của ván: tu vi, ngày, quan hệ, việc đã xảy ra.',
+     'Chỉ nêu dòng đã lỗi thời, đã sai so với hiện tại, hoặc trùng ý với dòng khác. Dòng còn đúng thì bỏ qua.',
+     'Trả lời đúng một code block, mỗi dòng một mục, viết tiếng Việt, theo một trong hai dạng:',
+     '<mã>｜xoá｜<lý do ngắn>',
+     '<mã>｜sửa｜<lý do ngắn>｜<câu mới thay cho dòng cũ>',
+     'Không có dòng nào thì ghi: không',
+     'Lý do và câu mới chỉ dùng điều Hứa Thất An đã biết.',
+     'Danh sách:'];
+   dc.forEach(e=>L.push('D'+e.id+' ['+chinhName(e,mem)+']'+(e.turn?' (Turn '+e.turn+')':'')+': '+e.t));
+   ns.forEach((n,i)=>L.push('L'+(i+1)+(n.turn?' (Turn '+n.turn+')':'')+': '+n.t));
+   busy=true;
+   try {
+     const rs=parseRa(await askGM(c, L.join(NL1))); raState=[];
+     for (const r of rs) {
+       if (r.loai==='D') { if (dc.some(e=>e.id===r.so) && !raState.some(x=>x.loai==='D' && x.id===r.so)) raState.push({loai:'D', id:r.so, del:r.del, why:r.why, moi:r.moi}); }
+       else { const n=ns[r.so-1]; if (n && !raState.some(x=>x.loai==='L' && x.cu===n.t)) raState.push({loai:'L', cu:n.t, del:r.del, why:r.why, moi:r.moi}); }
+     }
+     return raState;
+   } catch (e) { tell('error','Rà lại không thành công: '+((e&&e.message)||e),{timeOut:10000}); return null; }
+   finally { busy=false; }
+ }
+ function moKhungNho(){
+   migrateNotes(); migrateSec5();
+   const c=getCtx(), d=HOST.document, mem=buildMemory(c.chat), keys=presentKeys(mem, c.chat);
+   dongKhungNho();
+   const box=d.createElement('div'); box.className='dp-khung-nho';
+   box.style.cssText='position:fixed;left:6px;right:6px;top:5vh;bottom:5vh;overflow:auto;z-index:9000;padding:12px 14px 16px;border-radius:12px;background:rgba(24,24,26,.98);color:#eee;font:14px/1.55 system-ui,sans-serif;box-shadow:0 4px 24px rgba(0,0,0,.6);text-align:left;';
+   const el=(tag,t,css)=>{ const e=d.createElement(tag); if (t) e.textContent=t; if (css) e.style.cssText=css; return e; };
+   const NEN='rgba(255,255,255,.14)';
+   const nut=(t,fn,css)=>{ const b=el('button',t,'margin:0 0 0 6px;min-width:36px;height:32px;padding:0 10px;border:0;border-radius:8px;background:'+NEN+';color:#fff;font-size:14px;cursor:pointer;flex:none;'+(css||'')); b.type='button'; b.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); fn(b); }); return b; };
+   const xoa2=fn=>b=>{ if (b.dataset.sure) { fn(); return; } b.dataset.sure='1'; b.textContent='Xoá?'; b.style.background='#a33'; setTimeout(()=>{ try { delete b.dataset.sure; b.textContent='✕'; b.style.background=NEN; } catch {} },3000); };
+   const bo=ra=>{ raState=raState.filter(x=>x!==ra); };
+   const top=el('div','','display:flex;align-items:center;margin-bottom:6px;'); top.appendChild(el('div','Sổ trí nhớ GM','flex:1;font-weight:700;font-size:15px;'));
+   top.appendChild(nut('Rà lại', async b=>{ if (b.disabled) return; b.disabled=true; b.textContent='Đang rà…'; const r=await raLai(); if (r && !r.length) tell('success','AI không thấy dòng nào lỗi thời.'); if (khungNho===box) moKhungNho(); }));
+   top.appendChild(nut('Đóng',()=>dongKhungNho())); box.appendChild(top);
+   const head=t=>box.appendChild(el('div',t,'margin-top:10px;font-weight:600;opacity:.85;'));
+   const dong=(txt, onSua, onXoa, ra, onTheo)=>{
+     const w=el('div','','padding:8px 0;border-top:1px solid rgba(255,255,255,.12);'), r=el('div','','display:flex;align-items:flex-start;');
+     r.appendChild(el('div',txt,'flex:1;white-space:pre-wrap;word-break:break-word;')); r.appendChild(nut('✎',onSua)); r.appendChild(nut('✕',xoa2(onXoa))); w.appendChild(r);
+     if (ra) {
+       const g=el('div','','margin-top:6px;padding:8px;border-radius:8px;background:rgba(255,200,80,.14);');
+       g.appendChild(el('div',(ra.del?'Đề nghị xoá: ':'Đề nghị sửa: ')+ra.why)); if (!ra.del) g.appendChild(el('div','→ '+ra.moi,'margin-top:4px;font-weight:600;'));
+       const h=el('div','','margin-top:6px;'); h.appendChild(nut(ra.del?'Xoá':'Sửa theo đề nghị',()=>onTheo(ra),'margin-left:0;')); h.appendChild(nut('Giữ',()=>{ bo(ra); moKhungNho(); })); g.appendChild(h); w.appendChild(g);
+     }
+     box.appendChild(w);
+   };
+   const dc=chinhOf().list, ns=notesOf();
+   head('Đính chính của người chơi ('+dc.length+')');
+   if (!dc.length) box.appendChild(el('div','Chưa có.','opacity:.7;'));
+   dc.forEach(e=>{ const ra=raState.find(x=>x.loai==='D' && x.id===e.id);
+     dong('#'+e.id+' ['+chinhName(e,mem)+'] '+e.t+(e.turn?' (Turn '+e.turn+')':''),
+       async ()=>{ const v=await hoiSua('Sửa đính chính #'+e.id, e.t); if (v) { doiChinh(e.id, v); bo(ra); moKhungNho(); } },
+       ()=>{ doiChinh(e.id, null); bo(ra); moKhungNho(); },
+       ra, r=>{ doiChinh(e.id, r.del?null:r.moi); bo(r); moKhungNho(); }); });
+   head('Lưu ý ngoài vai ('+ns.length+')');
+   if (!ns.length) box.appendChild(el('div','Chưa có.','opacity:.7;'));
+   ns.forEach((n,i)=>{ const ra=raState.find(x=>x.loai==='L' && x.cu===n.t);
+     dong((i+1)+'. '+n.t+(n.turn?' (dặn ở Turn '+n.turn+')':''),
+       async ()=>{ const v=await hoiSua('Sửa lưu ý '+(i+1), n.t); if (v) { doiLuuY(i, n.t, v); bo(ra); moKhungNho(); } },
+       ()=>{ doiLuuY(i, n.t, null); bo(ra); moKhungNho(); },
+       ra, r=>{ doiLuuY(i, n.t, r.del?null:r.moi); bo(r); moKhungNho(); }); });
+   head('Ghi chú GM gửi kèm lượt tới');
+   box.appendChild(el('div', Object.keys(mem.npc).length+' NPC trong sổ, '+keys.size+' người đang có mặt hoặc vừa được nhắc.','opacity:.8;'));
+   const txt=memoryText(mem, keys, false), cut=txt.indexOf('暗记汇总');
+   box.appendChild(el('pre', cut>=0?txt.slice(cut):txt, 'white-space:pre-wrap;font-size:12px;margin:6px 0 0;'));
+   d.body.appendChild(box); khungNho=box;
+ }
+ async function showMemory() {
+   try { moKhungNho(); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); tell('error','Không mở được sổ trí nhớ: '+((e&&e.message)||e),{timeOut:8000}); }
+ }
+
+ // ==== 1.7: TỰ ĐỔI MODEL KHI HẾT LƯỢT ====
+ const DEF_ORDER=['gemini-4-hydrogen','gemini-3.8-flash','gemini-4-argon','gemini-4-neon','gemini-3.6-flash','gemini-3.1-pro-preview'];
+ const LS=(()=>{ try { return HOST.localStorage; } catch { return null; } })();
+ const readJSON=(k,d)=>{ try { const v=LS&&LS.getItem(k); return v?JSON.parse(v):d; } catch { return d; } };
+ const writeJSON=(k,v)=>{ try { LS&&LS.setItem(k,JSON.stringify(v)); } catch {} };
+ try { if (readJSON('dp_model_order_v',0)!==3) { writeJSON('dp_model_order', DEF_ORDER); writeJSON('dp_model_order_v',3); } } catch {}   // 1.19: ghi đè thứ tự cũ một lần
+ const autoOn=()=>readJSON('dp_model_auto',true)!==false;   // 1.25
+ const order=()=>{ const o=readJSON('dp_model_order',null); return Array.isArray(o)&&o.length?o:DEF_ORDER; };
+ const dayKey=()=>new Date(Date.now()-8*3600e3).toISOString().slice(0,10);   // lượt miễn phí hồi lúc nửa đêm giờ Thái Bình Dương
+ const srcOf=c=>String(c.chatCompletionSettings?.chat_completion_source||'');
+ const isCustom=c=>srcOf(c)==='custom';
+ const isGoogle=c=>srcOf(c)==='makersuite' || isCustom(c);
+ const rawModel=c=>String((isCustom(c)?c.chatCompletionSettings?.custom_model:c.chatCompletionSettings?.google_model)||'');
+ // Proxy đặt tên kiểu "pg-gemini-3.8-flash": tách tiền tố để thứ tự vẫn ghi tên gốc.
+ function splitModel(c){ const raw=rawModel(c); if (!isCustom(c)) return {pre:'', base:raw}; const hit=[...order()].sort((a,b)=>b.length-a.length).find(x=>raw.endsWith(x)); return hit?{pre:raw.slice(0,raw.length-hit.length), base:hit}:{pre:'', base:raw}; }
+ const curModel=c=>splitModel(c).base;
+ function setModel(m) {
+   const c=getCtx();
+   try {
+     const $=HOST.jQuery||HOST.$, doc=HOST.document;
+     if (isCustom(c)) {
+       const full=splitModel(c).pre+m;
+       for (const sel of ['#custom_model_id','#model_custom_select']) { const el=doc.querySelector(sel); if (!el) continue;
+         if (el.tagName==='SELECT' && ![...el.options].some(o=>o.value===full)) el.appendChild(new HOST.Option(full,full));
+         if ($) $(el).val(full).trigger('input').trigger('change'); else { el.value=full; el.dispatchEvent(new HOST.Event('input',{bubbles:true})); el.dispatchEvent(new HOST.Event('change',{bubbles:true})); } }
+       if (c.chatCompletionSettings && c.chatCompletionSettings.custom_model!==full) { c.chatCompletionSettings.custom_model=full; try { c.saveSettingsDebounced?.(); } catch {} }
+       return;
+     }
+     const el=doc.querySelector('#model_google_select');
+     if (el) {
+       if (![...el.options].some(o=>o.value===m)) el.appendChild(new HOST.Option(m,m));
+       if ($) $(el).val(m).trigger('change'); else { el.value=m; el.dispatchEvent(new HOST.Event('change',{bubbles:true})); }
+     }
+   } catch (e) { console.warn('[Đại Phụng đổi model]', e); }
+   if (!isCustom(c) && curModel(c)!==m && c.chatCompletionSettings) { c.chatCompletionSettings.google_model=m; try { c.saveSettingsDebounced?.(); } catch {} }
+ }
+ let retries=[];
+ function regenerate() {
+   const c=getCtx();
+   try { if (typeof c.generate==='function') { c.generate('normal'); return; } } catch {}
+   try { if (typeof triggerSlash==='function') { triggerSlash('/trigger'); return; } } catch {}
+   try { const doc=HOST.document, ta=doc.querySelector('#send_textarea'); if (ta && !ta.value) doc.querySelector('#send_but')?.click(); } catch {}
+ }
+ function onQuota(detail, kind, noRetry) {
+   if (!autoOn()) return;   // 1.25: đã tắt tự đổi model
+   const c=getCtx(); if (!isGoogle(c)) return;
+   const m=curModel(c), het=readJSON('dp_model_het',{}), day=dayKey(), tam=kind==='busy';
+   if (!tam) { het[m]=day; writeJSON('dp_model_het',het); }
+   const o=order(), from=o.indexOf(m);
+   const next=[...o.slice(from+1), ...o.slice(0, Math.max(0,from))].find(x=>x!==m && het[x]!==day);
+   if (!next) { tell('error', tam ? 'Model đang quá tải và không còn model nào khác trong danh sách; thử gửi lại sau ít phút.' : 'Mọi model trong danh sách đã hết lượt hôm nay (lượt hồi khoảng 14–15 giờ chiều giờ Việt Nam).',{timeOut:15000}); return; }
+   if (tam) { const back=readJSON('dp_model_tam',null); if (!back) writeJSON('dp_model_tam',m); }
+   setModel(next);
+   const now=Date.now(); retries=retries.filter(t=>now-t<120000); 
+   tell('warning',m+(tam?' đang quá tải (503). Lượt này dùng tạm ':' hết lượt hôm nay. Đã chuyển sang ')+next+((busy||noRetry)?'.':', đang gửi lại…'),{timeOut:8000});
+   if (!noRetry && !busy && retries.length<order().length) { retries.push(now); keepTamOnce=true; setTimeout(regenerate,1500); }
+   setTimeout(updateCounter,800);
+ }
+ HOST.__dpOnQuota=onQuota;
+ // Phân loại lỗi: hết lượt (đánh dấu cả ngày) hay quá tải tạm thời (chỉ đổi cho lượt đó).
+ function errKind(status, t){ t=String(t||''); if (status===429 || /RESOURCE_EXHAUSTED|quota|rate.?limit|status 429|\b429\b/i.test(t)) return 'quota'; if (status===503 || /status 503|\b503\b|UNAVAILABLE|overloaded|high demand/i.test(t)) return 'busy'; return ''; }
+ // Có bản app ghi lỗi API thành một tin của GM ("[API Error] …") thay vì báo lỗi: xoá tin đó rồi xử lý như trên.
+ let lastErrAt=-1;
+ async function onApiErrorMessage(){
+   try {
+     if (!autoOn()) return;   // 1.25
+     const c=getCtx(), i=c.chat.length-1, m=c.chat[i];
+     if (!m || m.is_user || i===lastErrAt) return;
+     const t=String(m.mes||''); if (!/^\s*\[API Error\]/i.test(t)) return;
+     const k=errKind(0,t); if (!k) return;
+     lastErrAt=i;
+     // Lỗi rơi vào một bản vuốt (gen lại, viết lại theo OOC) của lượt đã có bản khác: KHÔNG xoá cả lượt, chỉ đổi model và báo.
+     if (Array.isArray(m.swipes) && m.swipes.length>1) { onQuota(t,k,true); tell('warning','Lần viết lại này gặp lỗi API nên chưa có bản mới. Bản trước vẫn còn (vuốt ‹). Bấm › để thử lại.',{timeOut:12000}); return; }
+     let gone=false;
+     try { if (typeof c.deleteLastMessage==='function') { await c.deleteLastMessage(); gone=true; } } catch {}
+     if (!gone) try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/del 1',{showOutput:false}); gone=true; } } catch {}
+     if (!gone) return;
+     lastErrAt=-1; onQuota(t,k);
+   } catch (e) { console.warn('[Đại Phụng lỗi API]', e); }
+ }
+ // Sau một lượt dùng tạm vì quá tải: lượt người chơi gửi kế tiếp quay về model cũ (nếu nó chưa bị đánh dấu hết lượt).
+ let keepTamOnce=false;
+ // 1.19: thứ tự là ưu tiên thật. Trước mỗi lượt gen thật: dùng model đứng cao nhất chưa hết lượt hôm nay.
+ // Chỉ làm khi model đang chọn nằm trong danh sách (đang dùng model ngoài danh sách thì để yên).
+ function pickTop(){
+   try {
+     writeJSON('dp_model_tam',null);
+     if (!autoOn()) return;   // 1.25
+     const c=getCtx(); if (!isGoogle(c)) return;
+     const o=order(), cur=curModel(c); if (!o.includes(cur)) return;
+     const het=readJSON('dp_model_het',{}), day=dayKey(), top=o.find(x=>het[x]!==day);
+     if (top && top!==cur) { setModel(top); tell('info','Dùng '+top+' (ưu tiên cao nhất còn lượt).'); setTimeout(updateCounter,800); }
+   } catch (e) { console.warn('[Đại Phụng chọn model]', e); }
+ }
+ function restoreTam(){ if (!autoOn()) return; const back=readJSON('dp_model_tam',null); if (!back) return; writeJSON('dp_model_tam',null); const het=readJSON('dp_model_het',{}); if (het[back]===dayKey()) return; const c=getCtx(); if (curModel(c)!==back) { setModel(back); tell('info','Quay lại '+back+'.'); } }
+ try { if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, ()=>setTimeout(onApiErrorMessage,200)); if (tavern_events.GENERATION_STARTED) eventOn(tavern_events.GENERATION_STARTED, (type, _opts, dryRun)=>{ if (dryRun || type==='quiet') return; if (keepTamOnce) { keepTamOnce=false; return; } pickTop(); }); else if (tavern_events.MESSAGE_SENT) eventOn(tavern_events.MESSAGE_SENT, restoreTam); } catch (e) { console.warn('[Đại Phụng lỗi API]', e); }
+ try {
+   if (!HOST.__dpFetchWrapped && typeof HOST.fetch==='function') {
+     const orig=HOST.fetch.bind(HOST);
+     HOST.fetch=async function(input, init) {
+       const res=await orig(input, init);
+       try {
+         const url=String(input?.url||input||'');
+         if (/\/api\/backends\/chat-completions\/generate/.test(url) && !res.ok) {
+           const t=await res.clone().text();
+           const k=errKind(res.status, t); if (k) HOST.__dpOnQuota?.(t, k);
+         }
+       } catch {}
+       return res;
+     };
+     HOST.__dpFetchWrapped=true;
+   }
+ } catch (e) { console.warn('[Đại Phụng bắt lỗi hết lượt]', e); }
+ async function editModels() {
+   const c=getCtx(), het=readJSON('dp_model_het',{}), day=dayKey();
+   const done=Object.entries(het).filter(([,d])=>d===day).map(([m])=>m);
+   const stTxt=()=>autoOn()?'<b style="color:#7c7">BẬT</b>: mỗi lượt dùng model ưu tiên cao nhất còn lượt; hết lượt hay quá tải thì tự đổi và gửi lại.':'<b style="color:#e77">TẮT</b>: script không đổi model; lỗi hết lượt hay quá tải để nguyên cho người chơi tự xử lý.';
+   const html='<b>Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, cách nhau bằng dấu phẩy. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>';
+   let v;
+   try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join(', '), {okButton:'Lưu',cancelButton:'Hủy',customButtons:[{text:autoOn()?'Tắt tự đổi model':'Bật tự đổi model',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!autoOn(); writeJSON('dp_model_auto',on); if (!on) writeJSON('dp_model_tam',null); try { const el=HOST.document.getElementById('dp-auto-state'); if (el) el.innerHTML='Tự đổi model: '+stTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đổi model':'Bật tự đổi model'; } catch {} tell(on?'success':'warning','Tự đổi model: '+(on?'BẬT':'TẮT')+'.'); }}]}); } catch { return; }
+   if (v===false || v===null || v===undefined) return;
+   const list=String(v).split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
+   writeJSON('dp_model_order', list.length?list:DEF_ORDER); writeJSON('dp_model_het',{});
+   tell('success','Thứ tự model: '+(list.length?list:DEF_ORDER).join(' → '));
+ }
+
+ // ==== 1.7: NÚT LỆNH NHANH VÀ OOC ====
+ function fill(text) {
+   try { const ta=HOST.document.querySelector('#send_textarea'); if (!ta) return null; ta.value=text; ta.dispatchEvent(new HOST.Event('input',{bubbles:true})); return ta; } catch { return null; }
+ }
+ function sendText(text) { const ta=fill(text); if (!ta) return; passNext=true; try { HOST.document.querySelector('#send_but')?.click(); } finally { passNext=false; } }
+ async function ask(title, hint, okText) {
+   const c=getCtx();
+   try { const v=await c.callGenericPopup('<b>'+esc(title)+'</b>'+(hint?'<p>'+hint+'</p>':''), c.POPUP_TYPE.INPUT ?? 3, '', {okButton:okText||'Gửi',cancelButton:'Hủy',rows:3}); return (v===false||v===null||v===undefined)?null:String(v).trim(); } catch { return null; }
+ }
+ function lastIsGm(c){ const i=lastGmIndex(c); return i>=0 ? i : -1; }
+ // Lượt sẽ bị OOC nhắm tới: tin cuối không ẩn của chat.
+ function oocTarget(c){
+   for (let i=c.chat.length-1;i>=0;i--) { const m=c.chat[i]; if (!m || m.is_system) continue;
+     const raw=String(m.mes||''), first=raw.replace(AJ_STRIP,'\n').replace(GOIY_LINE,'').replace(MINI_LINE,'').replace(LOOP_LINE,'').split('\n').map(l=>cleanLine(l)).find(Boolean)||'';
+     return { idx:i, user:!!m.is_user, preview: first.length>70 ? first.slice(0,70)+'…' : first };
+   }
+   return null;
+ }
+ function rewriteLast(note) {
+   const c=getCtx(), tg=oocTarget(c);
+   if (!tg) { tell('info','Chat chưa có lượt nào để sửa. Muốn giữ lời dặn lâu dài thì chọn "Chỉ ghi nhớ".',{timeOut:8000}); return false; }
+   if (tg.user) {   // câu trả lời của GM đã bị xoá: viết câu trả lời mới kèm lời dặn
+     oocFor={ idx:c.chat.length, fresh:true, text:note, old:'', oldRaw:'', ids:[], sig:'', oldSwipe:null };
+     regenerate(); return true;
+   }
+   const i=tg.idx, m=c.chat[i], raw=String(m.mes||'');
+   const old=raw.replace(AJ_STRIP,'\n').replace(GOIY_LINE,'').replace(LOOP_LINE,'').replace(/\n{3,}/g,'\n\n').trim().slice(0,9000);
+   oocFor={ idx:i, text:note, old, oldRaw:raw, ids:[], sig:'', oldSwipe:Number(m.swipe_id ?? 0) };
+   const doc=HOST.document, mes=doc.querySelector('#chat .mes[mesid="'+i+'"]'), btn=mes&&mes.querySelector('.swipe_right');
+   if (btn) { btn.click(); return true; }
+   try { if (typeof triggerSlash==='function') { triggerSlash('/swipes-swipe'); return true; } } catch {}
+   oocFor=null; tell('error','Không bấm được nút vuốt của lượt GM cuối nên chưa viết lại được. Cuộn xuống cuối chat rồi thử lại.',{timeOut:8000}); return false;
+ }
+ // Viết lại xong (không lỗi): xoá bản cũ của lượt đó.
+ async function dropOldSwipe(c, i){
+   try {
+     const o=oocFor; if (!o || o.oldSwipe==null) return; const m=c.chat[i], k=o.oldSwipe; o.oldSwipe=null;
+     if (i!==c.chat.length-1 || !m || !Array.isArray(m.swipes) || m.swipes.length<2 || Number(m.swipe_id)===k || k<0 || k>=m.swipes.length) return;
+     if (typeof c.executeSlashCommandsWithOptions==='function') await c.executeSlashCommandsWithOptions('/delswipe '+(k+1), {showOutput:false});
+     else if (typeof triggerSlash==='function') await triggerSlash('/delswipe '+(k+1));
+   } catch (e) { console.warn('[Đại Phụng xoá bản cũ]', e); }
+ }
+ function addNote(t){ const list=notesOf().slice(); list.push({t, at:Date.now(), turn:turnNow(getCtx())}); saveNotes(list); }
+ function removeNotes(text){
+   const m=String(text).match(/^\s*(?:xo[aá]|xoá|xóa|bỏ)\s+(đc|dc|đính\s*chính)?\s*([\d,\s#]+)$/iu); if (!m) return false;
+   const idx=new Set(m[2].split(/[,\s#]+/).filter(Boolean).map(Number));
+   if (m[1]) { const x=chinhOf(), list=x.list.filter(e=>!idx.has(e.id)); saveChinh({seq:x.seq, list}); memCache.key=''; tell('success','Đã bỏ đính chính số '+[...idx].join(', ')+'. Còn '+list.length+' dòng.'); return true; }
+   const list=notesOf().filter((_,i)=>!idx.has(i+1)); saveNotes(list);
+   tell('success','Đã xoá lưu ý số '+[...idx].join(', ')+'. Còn '+list.length+' lưu ý.'); return true;
+ }
+ async function oocFlow(preset, mode) {
+   const c=getCtx(), ns=notesOf(), nc=chinhOf().list.length;
+   let text=preset;
+   if (text==null) text=await ask('Lưu ý ngoài vai (OOC)', 'Viết điều muốn GM sửa hoặc ghi nhớ.'+((ns.length||nc)?'<br>Đang có '+nc+' đính chính và '+ns.length+' lưu ý (xem ở nút Trí nhớ). Gõ "xoá đc 3" để bỏ đính chính số 3, "xoá 2" để bỏ lưu ý số 2.':''), 'Tiếp');
+   if (!text) return;
+   const pre=String(text).match(/^\s*[!\/](ooc|note)\b\s*([\s\S]*)$/iu);
+   if (pre) { text=pre[2].trim(); if (!mode && pre[1].toLowerCase()==='note') mode='nho'; if (!text) return; }
+   if (removeNotes(text)) return;
+   if (!mode) {
+     let r;
+     const tg=oocTarget(c), dich=!tg?'Chat chưa có lượt nào.':(tg.user?'GM viết câu trả lời mới cho tin cuối của người chơi: «'+esc(tg.preview)+'», theo lời dặn này.':'GM viết lại lượt cuối: «'+esc(tg.preview)+'». Viết xong thì bản cũ bị xoá.');
+     try { r=await c.callGenericPopup('<b>Làm gì với lời dặn này?</b><p>'+esc(text)+'</p><p><b>Sửa lượt trước</b>: '+dich+' Nếu đây là đính chính sự thật, GM tự ghi lại kèm ngữ cảnh và nhớ lâu dài.<br><b>Chỉ ghi nhớ</b>: giữ nguyên câu này làm lời dặn lâu dài về cách chơi, cách viết; không viết lại.</p>', c.POPUP_TYPE.CONFIRM ?? 2, '', {okButton:'Sửa lượt trước', cancelButton:'Chỉ ghi nhớ'}); } catch { r=null; }
+     if (r===null || r===undefined) return;
+     mode=(r===true||r===1)?'sua':'nho';
+   }
+   if (mode==='sua') { if (rewriteLast(text)) tell('info','Đang cho GM viết lại lượt trước…'); }
+   else { addNote(text); tell('success','Đã ghi nhớ lời dặn; áp dụng từ lượt tới.'); }
+ }
+ // Gõ tay !ooc / !note: chặn trước khi app gửi.
+ let passNext=false;
+ function interceptSend(ev) {
+   try {
+     if (passNext) return;
+     if (ev.type==='keydown' && !(ev.key==='Enter' && !ev.shiftKey)) return;
+     if (ev.type==='click' && !ev.target?.closest?.('#send_but')) return;
+     if (ev.type==='keydown' && ev.target?.id!=='send_textarea') return;
+     const ta=HOST.document.querySelector('#send_textarea'); const v=String(ta?.value||'');
+     const m=v.match(/^\s*[!\/](ooc|note)\b\s*([\s\S]*)$/iu); if (!m) return;
+     ev.preventDefault(); ev.stopImmediatePropagation(); ev.stopPropagation();
+     ta.value=''; ta.dispatchEvent(new HOST.Event('input',{bubbles:true}));
+     const body=m[2].trim(); if (!body) { oocFlow(null, m[1].toLowerCase()==='note'?'nho':null); return; }
+     oocFlow(body, m[1].toLowerCase()==='note'?'nho':'sua');
+   } catch (e) { console.warn('[Đại Phụng OOC]', e); }
+ }
+ try {
+   const doc=HOST.document;
+   if (HOST.__dpInterceptSend) { doc.removeEventListener('click',HOST.__dpInterceptSend,true); doc.removeEventListener('keydown',HOST.__dpInterceptSend,true); }
+   doc.addEventListener('click',interceptSend,true); doc.addEventListener('keydown',interceptSend,true); HOST.__dpInterceptSend=interceptSend;
+ } catch (e) { console.warn('[Đại Phụng OOC]', e); }
+ try {
+   eventOn(getButtonEvent('Trí nhớ'), showMemory);
+   eventOn(getButtonEvent('Model'), editModels);
+   eventOn(getButtonEvent('OOC'), ()=>oocFlow(null, null));
+   eventOn(getButtonEvent('Skip'), async ()=>{ const v=await ask('Skip tới đâu?', 'Ví dụ: tới tối, tới giờ Thân, tới khi Khương Luật Trung về. Để trống thì dừng ở diễn biến mới đầu tiên.', 'Skip'); if (v!==null) sendText('!skip '+v); });
+   eventOn(getButtonEvent('GM'), async ()=>{ const v=await ask('Hỏi GM ngoài vai', 'Hỏi về luật, phán định, logic. GM không kể truyện, không lộ canon chưa tới.', 'Hỏi'); if (v) sendText('!gm '+v); });
+ } catch (e) { console.error('[Đại Phụng nút]', e); }
+
+ // ==== 1.8: SỔ THẾ GIỚI GẮN CHAT ====
+ // Gói ký ức (tin có KHÔI PHỤC TIẾN TRÌNH + [2. HỒ SƠ NHÂN VẬT]) được chép vào sổ thế giới gắn riêng chat này:
+ // một mục "Ký ức chung" luôn bật (mọi phần trừ hồ sơ NPC, kèm danh sách NPC), mỗi NPC một mục bật khi tên xuất hiện.
+ // Tin gói trong chat bị ẩn (như /hide) để không gửi trùng; app cắt lịch sử cũ cũng không mất gói.
+ // Chỉ đụng các mục do script tạo (extra.dp='dp_kyuc'); mục người chơi tự viết trong sổ giữ nguyên.
+ const WB_TAG='dp_kyuc', WB_MARK='【DP-GÓI ';
+ const fnv=t=>{ let h=0x811c9dc5; const s=String(t||''); for (let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h.toString(16).padStart(8,'0'); };
+ const thFn=n=>{ try { if (typeof globalThis[n]==='function') return globalThis[n]; } catch {} try { const T=HOST.TavernHelper; if (T && typeof T[n]==='function') return T[n].bind(T); } catch {} return null; };
+ const isPacketText=t=>{ t=String(t||''); return t.includes(PACKET_MARK) && t.includes(SEC2); };
+ function packetIndexOf(chat){ let p=-1; (chat||[]).forEach((m,i)=>{ if (m && isPacketText(m.mes)) p=i; }); return p; }
+ const CJK=/[㐀-鿿]/u;
+ // Biệt danh chung chung (viết thường, hoặc kiểu Bệ hạ, Đại sư) bật nhầm hồ sơ ở mọi lượt nên không làm từ khoá; tên Hán và tên Việt vẫn đủ.
+ const ALIAS_STOP=/^(Bệ hạ|Hoàng thượng|Điện hạ|Đại sư|Tiên sư|Đại nhân|Nương nương|Công tử|Tiểu thư|Sư phụ|Sư tỷ|Sư huynh|Lão gia|Phu nhân|Số (một|hai|ba|bốn|năm|sáu|bảy|tám|chín))$/iu;
+ function npcKeys(n){
+   const out=[]; const al=(n.alias||[]).filter(a=>/^\p{Lu}/u.test(a) && !ALIAS_STOP.test(a));
+   for (const k of [n.zh, n.vi, ...al]) { const v=String(k||'').trim(); if (!v) continue; if (CJK.test(v) ? v.length<2 : v.length<4) continue; if (!out.includes(v)) out.push(v); }
+   return out;
+ }
+ function wbEntries(text, h){
+   const pk=packetNpcs(text); if (!pk) return null;
+   const heads=pk.npcs.map(n=>'  '+n.short).join('\n');
+   const general=text.slice(0,pk.start).trimEnd()+'\n'+SEC2+'\n'+pk.head.replace(SEC2,'').trim()+'\nDanh sách NPC (hồ sơ đầy đủ của từng người tự hiện khi người đó có mặt hoặc được nhắc tới):\n'+heads+'\n'+text.slice(pk.end).replace(/^\n+/,'');
+   const base={ enabled:true, probability:100, extra:{dp:WB_TAG, ver:h} };
+   const list=[{ ...base, name:'Ký ức chung (gói '+h+')', content:WB_MARK+h+'】 Gói ký ức của ván, đã nạp sẵn.\n'+general,
+     strategy:{ type:'constant', keys:[], keys_secondary:{logic:'and_any', keys:[]}, scan_depth:'same_as_global' },
+     position:{ type:'after_character_definition', role:'system', depth:4, order:100 },
+     recursion:{ prevent_incoming:true, prevent_outgoing:true, delay_until:null }, effect:{ sticky:null, cooldown:null, delay:null } }];
+   pk.npcs.forEach((n,i)=>{ const keys=npcKeys(n); if (!keys.length) return;
+     list.push({ ...base, name:'NPC: '+(n.vi||n.zh)+(n.zh&&n.vi?' ('+n.zh+')':''), content:'[Hồ sơ NPC trong gói ký ức]\n'+n.body,
+       strategy:{ type:'selective', keys, keys_secondary:{logic:'and_any', keys:[]}, scan_depth:4 },
+       position:{ type:'after_character_definition', role:'system', depth:4, order:200+i },
+       recursion:{ prevent_incoming:true, prevent_outgoing:true, delay_until:null }, effect:{ sticky:6, cooldown:null, delay:null } }); });
+   return { list, npcs:pk.npcs.length };
+ }
+ const wbReady=(c,h)=>!!(c.chatMetadata && c.chatMetadata.dp_wb_hash===h && c.chatMetadata.dp_wb_name);
+ let wbBusy=false, wbWarned=false;
+ async function hideMessage(c, i){
+   if (c.chat[i]?.is_system) return true;
+   try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/hide '+i, {showOutput:false}); if (c.chat[i]?.is_system) return true; } } catch {}
+   try { if (typeof triggerSlash==='function') { await triggerSlash('/hide '+i); if (c.chat[i]?.is_system) return true; } } catch {}
+   try { c.chat[i].is_system=true; await c.saveChat?.(); HOST.document.querySelector('#chat .mes[mesid="'+i+'"]')?.setAttribute('is_system','true'); return true; } catch { return false; }
+ }
+ async function syncWorldbook(){
+   if (wbBusy || busy) return;
+   const c=getCtx(); if (!c || !Array.isArray(c.chat) || c.groupId) return;
+   const p=packetIndexOf(c.chat); if (p<0) return;
+   // Gói người chơi tự dán: đợi GM trả lời xong (xác nhận điểm dừng) rồi mới chép và ẩn, để lượt đó GM còn thấy tin của người chơi.
+   if (c.chat[p].is_user && !isPacket(c.chat[p]) && !c.chat[p].is_system && !c.chat.slice(p+1).some(m=>m && !m.is_user && !m.is_system && !/^\s*\[API Error\]/i.test(String(m.mes||'')))) return;
+   const text=String(c.chat[p].mes||''), h=fnv(text);
+   if (wbReady(c,h)) { if (!c.chat[p].is_system) await hideMessage(c,p); return; }
+   const getOrCreate=thFn('getOrCreateChatWorldbook'), update=thFn('updateWorldbookWith');
+   if (!getOrCreate || !update) { if (!wbWarned) { wbWarned=true; tell('warning','Không thấy hàm sổ thế giới của Tavern Helper; gói ký ức vẫn nằm trong chat như cũ.'); } return; }
+   const built=wbEntries(text,h); if (!built) return;
+   wbBusy=true;
+   try {
+     const md=c.chatMetadata;
+     const name=await getOrCreate('current', md.dp_wb_name || ('Dai Phung ky uc '+new Date().toISOString().slice(0,16).replace(/[-:T]/g,'')));
+     await update(name, wb=>{
+       const mine=e=>e && e.extra && e.extra.dp===WB_TAG;
+       const other=wb.filter(e=>!mine(e));
+       const prev=wb.filter(e=>mine(e) && !e.extra.cu && e.extra.ver!==h).map(e=>({ ...e, enabled:false, name:'[cũ] '+e.name, extra:{ ...e.extra, cu:true } }));
+       return [...other, ...prev, ...built.list];
+     });
+     if (getCtx().chatMetadata!==md) throw Error('Chat đã đổi khi đang chép.');
+     md.dp_wb_name=name; md.dp_wb_hash=h;
+     try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {}
+     await hideMessage(c,p);
+     tell('success','Đã chép gói ký ức vào sổ thế giới "'+name+'": 1 mục chung + '+(built.list.length-1)+' NPC. Tin gói trong chat đã ẩn khỏi lời nhắc.',{timeOut:8000});
+   } catch (e) { console.warn('[Đại Phụng sổ thế giới]', e); tell('error','Chưa chép được gói vào sổ thế giới, gói vẫn nằm trong chat như cũ. Lỗi: '+String(e?.message||e),{timeOut:12000}); }
+   finally { wbBusy=false; }
+ }
+ // Trong lời nhắc: sổ đã nạp (thấy dấu WB_MARK) thì bỏ tin gói nếu còn; sổ chưa nạp mà tin gói đã ẩn thì chèn lại gói (gọn) để không mất.
+ function packetInPrompt(data, mem, keys, full){
+   const c=getCtx(), p=packetIndexOf(c.chat); if (p<0) return;
+   const text=String(c.chat[p].mes||''), h=fnv(text);
+   const hasWb=data.chat.some(m=>m && typeof m.content==='string' && m.content.includes(WB_MARK+h+'】'));
+   const idx=[]; data.chat.forEach((m,i)=>{ if (m && typeof m.content==='string' && isPacketText(m.content) && !m.content.includes(WB_MARK)) idx.push(i); });
+   if (hasWb) {
+     for (let k=idx.length-1;k>=0;k--) data.chat.splice(idx[k],1);
+     if (full) { const pk=packetNpcs(text); if (pk) data.chat.splice(firstTurn(data.chat),0,{ role:'system', content:'[Hồ sơ đầy đủ mọi NPC trong gói ký ức, dùng để tóm]\n'+text.slice(pk.start,pk.end) }); }
+     return;
+   }
+   if (idx.length) { if (!full && mem.packet) idx.forEach(i=>{ data.chat[i].content=trimPacket(data.chat[i].content, mem, keys); }); return; }
+   data.chat.splice(firstTurn(data.chat),0,{ role:'system', content: WB_MARK+h+'】 Gói ký ức của ván, đã nạp sẵn.\n'+(full||!mem.packet ? text : trimPacket(text, mem, keys)) });
+ }
+ // 1.13: gói canon như tệp đính kèm: tin người chơi ở đầu lịch sử chat, sau luật (mô tả thẻ) và sổ thế giới.
+ const CANON_HEAD='FILE ĐÍNH KÈM: ';
+ let canonWarned=false;
+ function canonOf(c){ try { if (canonOnline && canonOnline.text) return { file:canonOnline.file, text:canonOnline.text, online:true, ten:canonOnline.ten }; const ch=c.characters?.[c.characterId]; const x=ch?.data?.extensions?.dp_canon; return x && typeof x.text==='string' ? x : null; } catch { return null; } }
+ function insertCanon(data){
+   try {
+     const c=getCtx(), cn=canonOf(c);
+     if (!cn || !cn.text) { if (!canonWarned) { canonWarned=true; tell('warning','Thẻ không nạp được gói canon đính kèm; lượt này GM chơi không có canon. Thử tắt app mở lại, hoặc cài lại thẻ (Replace / Update).',{timeOut:15000}); } return; }
+     const head=CANON_HEAD+(cn.file||'canon.txt');
+     if (data.chat.some(m=>m && typeof m.content==='string' && m.content.startsWith(head))) return;
+     data.chat.splice(firstTurn(data.chat),0,{ role:'user', content: head+'\n\n'+cn.text });
+   } catch (e) { console.warn('[Đại Phụng canon]', e); }
+ }
+ function firstTurn(arr){ let i=0; while (i<arr.length && arr[i] && arr[i].role==='system') i++; return i; }
+ try {
+   for (const ev of [tavern_events.CHAT_CHANGED, tavern_events.MESSAGE_SENT, tavern_events.MESSAGE_UPDATED, tavern_events.MESSAGE_RECEIVED].filter(Boolean)) eventOn(ev, ()=>setTimeout(syncWorldbook,300));
+ } catch (e) { console.warn('[Đại Phụng sổ thế giới]', e); }
+ setTimeout(syncWorldbook,2000);
+
+ // ==== 1.16–1.17: ĐỌC ====
+ const synthApi=()=>{ try { const sy=HOST.speechSynthesis, U=HOST.SpeechSynthesisUtterance; return (sy && typeof sy.speak==='function' && typeof sy.cancel==='function' && typeof U==='function') ? {sy,U} : null; } catch { return null; } };
+ const EMOJI=/[\p{Extended_Pictographic}️‍⃣▸►•]/gu;
+ const cleanLine=line=>String(line||'').replace(EMOJI,' ').replace(/[*_`#>|~]+/g,' ').replace(/[㐀-鿿豈-﫿]+/gu,' ').replace(/\s+/g,' ').trim();
+ const normKey=t=>lowerNFC(String(t||'')).replace(/[^\p{L}\p{N}]+/gu,'');
+ function readableText(mes){
+   let t=String(mes||'');
+   if (/^\s*\[API Error\]/i.test(t)) return '';
+   t=t.replace(AJ_STRIP,'\n').replace(GOIY_LINE,'').replace(MINI_LINE,'').replace(LOOP_LINE,'');
+   return t.replace(/^[ \t]*```[^\n]*$/gmu,'').replace(/【GM笔记】[^\n]*/gu,'');
+ }
+ // Từng đoạn đọc của một lượt: t = chữ đọc, line = số dòng gốc, key = chữ của dòng để khớp với đoạn trên màn hình.
+ function speechItems(mes){
+   const out=[]; let line=-1;
+   for (const raw of readableText(mes).split('\n')) {
+     const l=cleanLine(raw);
+     if (!l || !/[\p{L}\p{N}]/u.test(l)) continue;
+     line++; const key=normKey(l);
+     if (l.length<=360) { out.push({t:l,line,key}); continue; }
+     let buf='';
+     for (const sen of l.split(/(?<=[.!?…:;]["”’)]?)\s+/u)) {
+       if (buf && (buf.length+sen.length+1)>360) { out.push({t:buf,line,key}); buf=sen; } else buf=buf?buf+' '+sen:sen;
+     }
+     if (buf) out.push({t:buf,line,key});
+   }
+   return out;
+ }
+ const speechChunks=mes=>speechItems(mes).map(x=>x.t);
+ const isGmMsg=m=>!!(m && !m.is_user && !m.is_system && !isPacket(m) && !/^\s*\[API Error\]/i.test(String(m.mes||'')));
+ function lastGmAny(c){ for(let i=c.chat.length-1;i>=0;i--){ if(isGmMsg(c.chat[i])) return i; } return -1; }
+ function nextGm(c,i){ for(let j=i+1;j<c.chat.length;j++){ if(isGmMsg(c.chat[j])) return j; } return -1; }
+ // Chữ của một đoạn trên màn hình → số thứ tự đoạn đọc trong lượt.
+ function itemIndexFor(items, text){
+   const k=normKey(cleanLine(text)); if (!k) return -1;
+   const head=k.slice(0,24);
+   let at=items.findIndex(x=>x.key && (x.key.startsWith(head) || k.startsWith(x.key.slice(0,24))));
+   if (at<0 && head.length>=8) at=items.findIndex(x=>x.key.includes(head));
+   return at;
+ }
+ const BLOCKS='p,li,h1,h2,h3,h4,h5,h6,pre,blockquote';
+ const skipBlock=el=>!!el.closest('details,summary,button,a');
+ // Lượt GM đang chiếm nhiều màn hình nhất; đọc từ đầu lượt đó: {msg, item:0}.
+ function firstVisible(c){
+   const d=HOST.document, box=d.querySelector('#chat'); if (!box) return null;
+   const vr=box.getBoundingClientRect(), top=vr.top, bottom=vr.bottom>vr.top ? vr.bottom : (HOST.innerHeight||0);
+   let best=null, area=0;
+   for (const el of box.querySelectorAll('.mes[mesid]')) {
+     const i=Number(el.getAttribute('mesid')); if (!isGmMsg(c.chat[i])) continue;
+     const r=el.getBoundingClientRect(), vis=Math.min(r.bottom,bottom)-Math.max(r.top,top); if (!(vis>0)) continue;
+     if (!speechItems(c.chat[i].mes).length) continue;
+     if (vis>area || (vis===area && best!==null && i<best)) { area=vis; best=i; }
+   }
+   return best===null ? null : {msg:best, item:0};
+ }
+ async function voiceForDoc(api, c){
+   let list=[]; try { list=api.sy.getVoices()||[]; } catch {}
+   if (!list.length) { await new Promise(r=>{ let done=false; const f=()=>{ if(!done){done=true;r();} }; try { api.sy.addEventListener('voiceschanged', f, {once:true}); } catch {} setTimeout(f,2500); }); try { list=api.sy.getVoices()||[]; } catch {} }
+   const sys=c.extensionSettings?.tts?.System||{}, vm=sys.voiceMap||{}, name=c.characters?.[c.characterId]?.name||'';
+   let want=vm[name]; if (!want || want==='[Default Voice]') want=vm['[Default Voice]'];
+   let voice=(want && want!=='disabled') ? list.find(v=>v.name===want||v.voiceURI===want) : null;
+   if (voice && !/^vi/i.test(String(voice.lang||''))) voice=null;
+   if (!voice) { const vi=list.filter(v=>/^vi/i.test(String(v.lang||''))); voice=vi.find(v=>v.localService)||vi[0]||null; }
+   const rate=Number(sys.rate), pitch=Number(sys.pitch);
+   return { voice, rate: rate>0?rate:1, pitch: Number.isFinite(pitch)&&pitch>0?pitch:1 };
+ }
+ const doc={ on:false, token:0, msg:-1, v:null };
+ function stopDoc(){ doc.on=false; doc.token++; try { synthApi()?.sy.cancel(); } catch {} }
+ // Đọc lượt i từ đoạn k; xong lượt thì tự sang lượt GM kế tiếp.
+ function speakFrom(api, c, i, k, my){
+   if (my!==doc.token) return;
+   if (i<0) { doc.on=false; return; }
+   const items=speechItems(c.chat[i]?.mes).slice(Math.max(0,k));
+   doc.msg=i;
+   if (!items.length) { speakFrom(api, c, nextGm(c,i), 0, my); return; }
+   items.forEach((it,n)=>{
+     const u=new api.U(it.t); u.lang='vi-VN'; if (doc.v.voice) u.voice=doc.v.voice; u.rate=doc.v.rate; u.pitch=doc.v.pitch;
+     if (n===items.length-1) u.addEventListener('end',()=>{ if (my===doc.token) speakFrom(api, getCtx(), nextGm(getCtx(), i), 0, my); });
+     u.addEventListener('error',ev=>{ if (my!==doc.token) return; const er=String(ev?.error||''); if (/interrupted|canceled/.test(er)) return; doc.on=false; doc.token++; try { api.sy.cancel(); } catch {} tell('error','Không đọc được: '+(er||'lỗi')+(ev?.message?' ('+ev.message+')':''),{timeOut:8000}); });
+     api.sy.speak(u);
+   });
+ }
+ async function startDoc(i, k){
+   const api=synthApi();
+   if (!api) { tell('warning','Bản app này không có chức năng đọc của hệ thống (speechSynthesis).'); return; }
+   stopDoc(); const c=getCtx(); const my=++doc.token; doc.on=true;
+   doc.v=await voiceForDoc(api, c); if (my!==doc.token) return;   // đọc lại cài đặt giọng mỗi lần, người chơi đổi giọng trong bảng TTS là có hiệu lực ngay
+   try { if (c.extensionSettings?.tts?.enabled && c.extensionSettings?.tts?.auto_generation && !startDoc.warned) { startDoc.warned=true; tell('warning','Bảng TTS của app đang bật tự đọc (Auto Generation): nó sẽ đọc cả phần ẩn và đè lên nút Đọc. Nên tắt mục đó.',{timeOut:12000}); } } catch {}
+   speakFrom(api, c, i, k, my);
+ }
+ async function docLuot(){
+   try {
+     if (doc.on) { stopDoc(); return; }
+     const c=getCtx(); dongKhungTen();
+     const at=firstVisible(c) || (()=>{ const i=lastGmAny(c); return i<0?null:{msg:i,item:0}; })();
+     if (!at) { tell('info','Chưa có lượt GM nào để đọc.'); return; }
+     if (!speechItems(c.chat[at.msg].mes).length && nextGm(c,at.msg)<0) { tell('info','Lượt này không có lời kể để đọc.'); return; }
+     await startDoc(at.msg, at.item);
+   } catch (e) { doc.on=false; console.warn('[Đại Phụng đọc]', e); tell('error','Không đọc được: '+String(e?.message||e)); }
+ }
+
+ // ==== 1.17: CHẠM VÀO LỜI KỂ ====
+ function caretAt(x,y){
+   const d=HOST.document;
+   try { if (d.caretPositionFromPoint) { const p=d.caretPositionFromPoint(x,y); if (p) return {node:p.offsetNode, off:p.offset}; } } catch {}
+   try { if (d.caretRangeFromPoint) { const r=d.caretRangeFromPoint(x,y); if (r) return {node:r.startContainer, off:r.startOffset}; } } catch {}
+   return null;
+ }
+ // Chữ của khối được chạm và vị trí chạm trong khối (trong bảng code thì lấy đúng dòng).
+ function tapInBlock(block, caret){
+   let text=block.textContent||'', off=-1;
+   if (caret && caret.node && block.contains(caret.node)) { try { const r=HOST.document.createRange(); r.setStart(block,0); r.setEnd(caret.node, caret.off); off=r.toString().length; } catch {} }
+   if (block.tagName==='PRE' && off>=0) { const st=text.lastIndexOf('\n', off-1)+1, en=text.indexOf('\n', off); const ln=text.slice(st, en<0?text.length:en); return {text:ln, off:off-st}; }
+   return {text, off};
+ }
+ let memCache={key:'', mem:null};
+ function memNow(c){ const key=String(c.chatId||'')+'|'+c.chat.length+'|'+String(c.chat.at(-1)?.mes||'').length; if (memCache.key!==key) memCache={key, mem:buildMemory(c.chat)}; return memCache.mem; }
+ function npcNames(r){ return [r.vi, r.zh, ...(r.alias||[]).filter(a=>/^\p{Lu}/u.test(a) && !ALIAS_STOP.test(a))].filter(x=>x && (CJK.test(x) ? x.length>=2 : x.length>=3)); }
+ // Tên riêng ở chỗ chạm: ưu tiên tên NPC trong trí nhớ, không có thì cụm 2–4 từ viết hoa liền nhau.
+ function nameAt(text, off, mem){
+   if (off<0) return null;
+   let best=null;
+   for (const [k,r] of Object.entries(mem.npc)) for (const n of npcNames(r)) {
+     let i=text.indexOf(n); while (i>=0) { if (off>=i && off<=i+n.length && (!best || n.length>best.name.length)) best={name:n, key:k}; i=text.indexOf(n,i+1); }
+   }
+   if (best) return best;
+   const re=/\p{Lu}[\p{Ll}\p{M}]*(?:[  ]+\p{Lu}[\p{Ll}\p{M}]*){1,3}/gu; let m;
+   while ((m=re.exec(text))) {
+     if (off<m.index || off>m.index+m[0].length) continue;
+     let name=m[0];
+     const atStart=/(^|[.!?…:;"“”\n]\s*)$/u.test(text.slice(0,m.index)), words=name.split(/[  ]+/);
+     if (atStart && words.length>=3) { const rest=words.slice(1).join(' '); if (off>=m.index+words[0].length) name=rest; }
+     return {name, key:null};
+   }
+   return null;
+ }
+ function sentencesWith(c, name){
+   const found=[]; let count=0; const low=lowerNFC(name);
+   c.chat.forEach((m,i)=>{ if (!isGmMsg(m)) return;
+     for (const raw of readableText(m.mes).split('\n')) { const l=cleanLine(raw); if (!l) continue;
+       const n=lowerNFC(l).split(low).length-1; if (!n) continue; count+=n;
+       for (const sen of l.split(/(?<=[.!?…]["”’)]?)\s+/u)) if (lowerNFC(sen).includes(low)) found.push(sen.replace(/^[-–•]\s*/u,'')); } });
+   return {count, first:found[0]||'', last:found.slice(1).slice(-3)};
+ }
+ let khungTen=null;
+ function dongKhungTen(){ if (khungTen) { khungTen.remove(); khungTen=null; } }
+ function moKhungTen(hit){
+   const c=getCtx(), d=HOST.document, mem=memNow(c), r=hit.key?mem.npc[hit.key]:null;
+   dongKhungTen();
+   const box=d.createElement('div'); box.className='dp-khung-ten';
+   box.style.cssText='position:fixed;left:8px;right:8px;bottom:10px;max-height:52vh;overflow:auto;z-index:2147482990;padding:10px 40px 12px 14px;border-radius:12px;background:rgba(24,24,26,.98);color:#eee;font:14px/1.55 system-ui,sans-serif;box-shadow:0 4px 24px rgba(0,0,0,.6);';
+   const x=d.createElement('button'); x.type='button'; x.textContent='✕'; x.setAttribute('aria-label','Đóng');
+   x.style.cssText='position:sticky;float:right;top:0;margin:-4px -32px 0 0;width:32px;height:32px;border:0;border-radius:16px;background:rgba(255,255,255,.12);color:#fff;font-size:16px;line-height:32px;cursor:pointer;';
+   x.addEventListener('click',ev=>{ ev.preventDefault(); ev.stopPropagation(); dongKhungTen(); });
+   box.appendChild(x);
+   const add=(t,css)=>{ const e=d.createElement('div'); e.textContent=t; if (css) e.style.cssText=css; box.appendChild(e); return e; };
+   const head=(t)=>add(t,'margin-top:8px;font-weight:600;opacity:.8;');
+   add(r ? label(r) : hit.name, 'font-weight:700;font-size:15px;');
+   const sw=sentencesWith(c, r ? (r.vi||hit.name) : hit.name);
+   const dc=chinhOf().list.filter(e=>hit.key ? e.key===hit.key : (e.npc && lowerNFC(e.npc)===lowerNFC(hit.name)));
+   if (dc.length) { head('Đính chính của người chơi'); dc.forEach(e=>add('#'+e.id+' '+e.t)); }
+   if (r) {
+     if (r.tc) { head('Vị trí (在场)'); add(r.tc); }
+     if (r.y) { head('Đang nghĩ (意)'); add(r.y); }
+     if (r.zhi.length) { head('Đã biết (知)'); r.zhi.forEach(z=>add('• '+z)); }
+     const ns=npcNames(r), su=mem.su.filter(v=>ns.some(n=>v.includes(n))).slice(-8);
+     if (su.length) { head('Việc liên quan (事)'); su.forEach(v=>add('• '+v)); }
+   }
+   head('Nhắc tới '+sw.count+' lần');
+   if (sw.first) add('Lần đầu: '+sw.first);
+   sw.last.forEach(t=>add('• '+t));
+   if (r && r.base) { head('Hồ sơ nền (gói ký ức)'); add(r.base,'white-space:pre-wrap;opacity:.9;'); }
+   if (r && !r.y && !r.zhi.length && !r.base && !sw.count) add('Chưa có gì về người này.');
+   d.body.appendChild(box); khungTen=box;
+ }
+ function onChatTap(ev){
+   try {
+     const path=typeof ev.composedPath==='function'?ev.composedPath():[ev.target];
+     if (path.some(n=>n && n.classList && (n.classList.contains('dp-khung-ten')))) return;
+     const t=ev.target; if (!t || !t.closest) return;
+     if (t.closest('details,summary,button,a,input,textarea,select,.mes_buttons,.extraMesButtons,.swipe_left,.swipe_right')) return;
+     const text=t.closest('.mes_text'), mes=t.closest('.mes[mesid]'); if (!text || !mes) return;
+     const c=getCtx(), i=Number(mes.getAttribute('mesid')); if (!isGmMsg(c.chat[i])) return;
+     const block=t.closest(BLOCKS) && text.contains(t.closest(BLOCKS)) ? t.closest(BLOCKS) : text;
+     const caret=caretAt(ev.clientX, ev.clientY);
+     if (doc.on) {
+       const tap=tapInBlock(block, caret), items=speechItems(c.chat[i].mes);
+       let k=itemIndexFor(items, tap.text); if (k<0) k=itemIndexFor(items, block.textContent); if (k<0) return;
+       ev.preventDefault(); ev.stopPropagation(); startDoc(i, k); return;
+     }
+     const tap=tapInBlock(block, caret), hit=nameAt(tap.text, tap.off, memNow(c));
+     if (hit) { ev.preventDefault(); moKhungTen(hit); }
+   } catch (e) { console.warn('[Đại Phụng chạm]', e); }
+ }
+ try { const d=HOST.document; if (HOST.__dpChatTap) d.removeEventListener('click',HOST.__dpChatTap,true); d.addEventListener('click',onChatTap,true); HOST.__dpChatTap=onChatTap; } catch (e) { console.warn('[Đại Phụng chạm]', e); }
+
+ // ==== 1.17: HÀNG NÚT MỘT DÒNG ====
+ const MY_BTNS=['Đọc','Tóm tắt','Nhiệm vụ','Trí nhớ','Model','Skip','OOC','GM'];
+ function fixRow(){
+   try {
+     const d=HOST.document, chat=d.querySelector('#chat'), hits=[];
+     for (const el of d.querySelectorAll('div,button,span,a')) {
+       if (chat && chat.contains(el)) continue;
+       const t=(el.textContent||'').trim(); if (!MY_BTNS.includes(t)) continue;
+       if ([...el.children].some(ch=>(ch.textContent||'').trim()===t)) continue;
+       hits.push(el);
+     }
+     const by=new Map(); for (const el of hits) { let b=el; while (b.parentElement && (b.parentElement.textContent||'').trim()===(el.textContent||'').trim()) b=b.parentElement; const p=b.parentElement; if (!p) continue; if (!by.has(p)) by.set(p,[]); by.get(p).push(b); }
+     for (const [p,kids] of by) {
+       if (kids.length<3 || p.dataset.dpRow) continue;
+       p.dataset.dpRow='1';
+       p.style.setProperty('flex-wrap','nowrap','important'); p.style.setProperty('overflow-x','auto','important'); p.style.setProperty('overflow-y','hidden','important');
+       p.style.setProperty('white-space','nowrap','important'); p.style.setProperty('scrollbar-width','none'); p.style.setProperty('-webkit-overflow-scrolling','touch');
+       if (HOST.getComputedStyle && HOST.getComputedStyle(p).display.indexOf('flex')<0) p.style.setProperty('display','flex','important');
+       for (const k of p.children) { k.style.setProperty('flex','0 0 auto','important'); k.style.setProperty('white-space','nowrap','important'); }
+     }
+   } catch (e) { console.warn('[Đại Phụng hàng nút]', e); }
+ }
+ [1200,3000,6000,10000].forEach(ms=>setTimeout(fixRow,ms));
+ stickyToasts(); setTimeout(stickyToasts,3000);
+ try { if (HOST.__dpRowTimer) { HOST.clearInterval(HOST.__dpRowTimer); HOST.__dpRowTimer=null; } if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>[500,2000].forEach(ms=>setTimeout(fixRow,ms))); } catch {}
+
+ try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
+ try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+})();
