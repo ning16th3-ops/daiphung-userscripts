@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.38, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.39, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.39: luật (luat.txt) và canon (canon.json trỏ tới tệp gói) cũng tải từ kho GitHub; không còn đọc Google Doc.
 // 1.38: script đặt ở GitHub (kho daiphung-userscripts, tauritavern/DaiPhung_script.js), thẻ từ 1012a tự tải; mục [5.] của gói không còn chép lời dặn ngoài vai và đính chính (hai danh sách đó công cụ giữ riêng).
 // 1.37: lệnh tóm tắt xuất ba khối, HỒ SƠ NPC viết trước theo dòng cố định (có dòng Tóm lược), các mục chung không viết lại chi tiết từng người; ký ức chung giữ dòng NPC: và dòng Tóm lược, phần còn lại của hồ sơ chỉ gửi khi người đó có mặt hoặc được nhắc.
 // 1.36: nút Trí nhớ mở bảng riêng: mỗi đính chính và lưu ý có nút sửa, nút xoá (bấm hai lần); nút Rà lại gọi AI một lượt nền để chỉ ra dòng lỗi thời, người chơi duyệt từng dòng.
@@ -59,8 +60,13 @@
    const n=Number(chatCompletion?c.chatCompletionSettings?.openai_max_context:c.maxContext);
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
- // 1.29: luật GM online (Google Doc chứa luật dạng một chuỗi JSON, đọc qua trang /mobilebasic như lớp nạp script).
- const RULES_DOC_ID='1voLJFnz1njZ_-7Ld8vNUveLVwkLAVYXGw6S5n16HWbk', RULES_CACHE='dp_rules_cache_v1';
+ // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
+ const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
+ async function fetchGh(name, ms) {
+   const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),ms||8000);
+   try { const r=await HOST.fetch('/proxy/'+encodeURIComponent(GH_BASE+name+'?t='+Date.now()),{signal:ac.signal,cache:'no-store'}); if (!r.ok) { console.warn('[Đại Phụng] tải '+name+' từ GitHub không được (HTTP '+r.status+')'); return ''; } const t=String(await r.text()); return t.charCodeAt(0)===0xFEFF ? t.slice(1) : t; }
+   finally { clearTimeout(tm); }
+ }
  const ttOf=s=>{ const m=String(s||'').slice(0,300).match(/GM v(\d+)-TT(\d+)/); return m ? [Number(m[1]),Number(m[2])] : null; };
  const ttNewer=(a,b)=>!!a && (!b || a[0]>b[0] || (a[0]===b[0] && a[1]>b[1]));
  let rulesOnline=(()=>{ try { const c=HOST.localStorage?.getItem(RULES_CACHE)||''; return ttOf(c) ? c : ''; } catch { return ''; } })();
@@ -75,15 +81,11 @@
  }
  async function loadRulesOnline() {
    try {
-     if (!/^[\w-]{20,}$/.test(RULES_DOC_ID) || typeof HOST.fetch!=='function') return;
-     const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),8000);
-     try {
-       const r=await HOST.fetch('/proxy/'+encodeURIComponent('https://docs.google.com/document/d/'+RULES_DOC_ID+'/mobilebasic'),{signal:ac.signal,cache:'no-store'});
-       const txt=r.ok ? decodeDocPage(await r.text()) : '';
-       if (ttOf(txt) && txt.length>5000) { rulesOnline=txt; try { HOST.localStorage?.setItem(RULES_CACHE, txt); } catch {} }
-       else console.warn('[Đại Phụng] tải luật từ Google Doc không được (HTTP '+r.status+'), dùng bản lưu hoặc luật trong thẻ');
-     } finally { clearTimeout(tm); }
-   } catch (e) { console.warn('[Đại Phụng] tải luật từ Google Doc lỗi', e); }
+     if (typeof HOST.fetch!=='function') return;
+     const txt=await fetchGh(RULES_FILE, 8000);
+     if (ttOf(txt) && txt.length>5000) { rulesOnline=txt; try { HOST.localStorage?.setItem(RULES_CACHE, txt); } catch {} }
+     else console.warn('[Đại Phụng] không đọc được luật trên GitHub, dùng bản lưu hoặc luật trong thẻ');
+   } catch (e) { console.warn('[Đại Phụng] tải luật từ GitHub lỗi', e); }
  }
  // Luật đang dùng cho lời nhắc: bản online nếu mới hơn luật trong thẻ, không thì luật trong thẻ.
  function activeRules(c) {
@@ -103,8 +105,8 @@
      console.warn('[Đại Phụng] không tìm thấy đoạn luật của thẻ trong lời nhắc; giữ luật trong thẻ');
    } catch (e) { console.warn('[Đại Phụng luật online]', e); }
  }
- // 1.30: canon online qua Doc biển chỉ đường (ghi id Doc của gói canon đang dùng).
- const CANON_PTR_ID='1wcK27lrC0FLC6Y3DoU8Zd1_Rriz1AiU1xP9rcUy6hiY', CANON_CACHE='dp_canon_cache_v1';
+ // Canon online: tệp canon.json ghi tên tệp gói canon đang dùng, dạng {dp:'tro', canon:'<tên tệp .txt>', ten:'CN201-300', file:'<tên hiện trong lời nhắc>'}.
+ const CANON_PTR='canon.json', CANON_CACHE='dp_canon_cache_v1';
  let canonOnline=(()=>{ try { const o=JSON.parse(HOST.localStorage?.getItem(CANON_CACHE)||'null'); return o && typeof o.text==='string' && o.text.length>10000 ? o : null; } catch { return null; } })();
  // Đọc một đối tượng JSON {"dp":"<loại>",...} nằm trong trang /mobilebasic của Doc.
  function decodeDocObject(raw, kind) {
@@ -117,20 +119,15 @@
    }
    return null;
  }
- async function fetchDoc(id) {
-   const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),10000);
-   try { const r=await HOST.fetch('/proxy/'+encodeURIComponent('https://docs.google.com/document/d/'+id+'/mobilebasic'),{signal:ac.signal,cache:'no-store'}); return r.ok ? await r.text() : ''; }
-   finally { clearTimeout(tm); }
- }
  async function loadCanonOnline() {
    try {
-     if (!/^[\w-]{20,}$/.test(CANON_PTR_ID) || typeof HOST.fetch!=='function') return;
-     const ptr=decodeDocObject(await fetchDoc(CANON_PTR_ID),'tro');
-     if (!ptr || !/^[\w-]{20,}$/.test(String(ptr.canon||''))) { console.warn('[Đại Phụng] không đọc được biển chỉ đường canon, dùng bản lưu hoặc canon trong thẻ'); return; }
+     if (typeof HOST.fetch!=='function') return;
+     let ptr=null; try { ptr=JSON.parse(await fetchGh(CANON_PTR, 8000)); } catch {}
+     if (!ptr || ptr.dp!=='tro' || !/^[\w.-]{5,80}\.txt$/.test(String(ptr.canon||''))) { console.warn('[Đại Phụng] không đọc được canon.json trên GitHub, dùng bản lưu hoặc canon trong thẻ'); return; }
      if (canonOnline && canonOnline.id===ptr.canon) return;
-     const o=decodeDocObject(await fetchDoc(ptr.canon),'canon');
-     if (o && typeof o.text==='string' && o.text.length>10000) {
-       canonOnline={ id:ptr.canon, ten:String(ptr.ten||''), file:String(o.file||'canon.txt'), text:o.text };
+     const text=await fetchGh(ptr.canon, 15000);
+     if (text.length>10000 && !/^\s*</.test(text)) {
+       canonOnline={ id:ptr.canon, ten:String(ptr.ten||''), file:String(ptr.file||ptr.canon), text };
        try { HOST.localStorage?.setItem(CANON_CACHE, JSON.stringify(canonOnline)); } catch {}
      } else console.warn('[Đại Phụng] tải gói canon '+ptr.canon+' không được, dùng bản lưu hoặc canon trong thẻ');
    } catch (e) { console.warn('[Đại Phụng] tải canon online lỗi', e); }
