@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.42, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.43, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.43: mẫu tóm tắt viết lại để mỗi dữ kiện chỉ có một chỗ (lời hứa, nợ, ai biết gì ở hồ sơ NPC; ngày, nhiệm vụ ở bảng trạng thái; điểm dừng ở mục 4; lời dặn và thói quen ở khối LỜI DẶN rồi sang nút Trí nhớ); script tự chuyển cả dòng Thói quen đã giao ở bất kỳ mục nào.
 // 1.42: dòng "Lưu ý ngoài vai và thói quen đã giao" của bảng trạng thái do script tự chuyển sang nút Trí nhớ (khi mở app và mỗi lần tóm tắt, cắt khỏi gói mới), không nhờ AI; khối LỜI DẶN nhận cả khi tiêu đề lệch kiểu; chỉ bỏ dòng trùng nguyên văn.
 // 1.41: đầu bảng Trí nhớ có dòng tình trạng: bản script, bản luật, gói canon đang dùng và lấy từ đâu (GitHub, bản đã lưu, hay trong thẻ).
 // 1.40: lệnh tóm tắt thêm khối LỜI DẶN (AI gom mọi lời dặn ngoài vai đang rải trong gói); script đưa vào Lưu ý ngoài vai, gói mới không ghi lời dặn ở đâu nữa.
@@ -64,7 +65,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.42';
+ const SCRIPT_VER='1.43';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  async function fetchGh(name, ms) {
@@ -167,18 +168,18 @@ Tóm lược: một dòng, tối đa 3 câu: là ai, quan hệ hiện tại vớ
 Nhận dạng: ngoại hình, thân phận.
 Tính cách và giọng: tính cách, cách nói đã thể hiện.
 Xưng hô: hai chiều.
-Quan hệ: hiện tại, sự kiện làm đổi quan hệ, ân nợ và cam kết còn hiệu lực.
+Quan hệ: hiện tại, sự kiện làm đổi quan hệ; lời hứa, món nợ, lịch hẹn, cam kết còn hiệu lực giữa người này và Hứa Thất An (kèm hạn nếu có).
 Việc đã xảy ra: mỗi việc một dòng dạng - D160: việc gì, kết quả; gồm việc người này làm với Hứa Thất An và Hứa Thất An làm với họ.
-Biết gì: biết gì / KHÔNG biết gì / hiểu sai gì và nguồn (tận mắt thấy hay ai kể).
+Biết gì: biết gì / KHÔNG biết gì / hiểu sai gì và nguồn (tận mắt thấy hay ai kể); biết bí mật nào của Hứa Thất An, có biết tu vi thật của hắn không.
 Tình trạng: tình trạng và vị trí cuối biết; điểm đã lệch khỏi nguyên tác.
 Dòng NPC: chỉ có tên và tên gọi khác, không viết gì thêm trên dòng đó. Việc dính tới nhiều người ghi chi tiết ở người chính, người kia một dòng nhắc. NPC đã chết hoặc chỉ thoáng qua: dòng NPC: và dòng Tóm lược là đủ. Thái độ thật và ý định giấu kín ghi ở GM SECRET.
 
 === LỜI DẶN ===
-Mọi điều người chơi đã dặn ngoài vai còn hiệu lực (cách chơi, cách viết, luật riêng của ván), gom từ gói ký ức cũ và lịch sử; mỗi điều một dòng, một câu ngắn, viết tiếng Việt. Bỏ điều đã có ở mục Lưu ý ngoài vai hoặc Đính chính của người chơi trong sổ trí nhớ, bỏ điều đã hết hiệu lực. Không có thì ghi: không
-Lời dặn ngoài vai chỉ ghi ở khối này; SAVE BLOCK và hồ sơ KHÔNG ghi lại ở bất kỳ mục nào (công cụ giữ riêng và gửi kèm mỗi lượt).
+Mỗi điều một dòng, một câu ngắn, viết tiếng Việt, gom từ gói ký ức cũ và lịch sử: (1) điều người chơi đã dặn ngoài vai còn hiệu lực (cách chơi, cách viết, luật riêng của ván); (2) thói quen đã giao còn hiệu lực (việc Hứa Thất An làm đều đặn theo lời người chơi). Bỏ điều đã có ở mục Lưu ý ngoài vai hoặc Đính chính của người chơi trong sổ trí nhớ, bỏ điều đã hết hiệu lực. Không có thì ghi: không
+Lời dặn và thói quen chỉ ghi ở khối này; SAVE BLOCK và hồ sơ KHÔNG ghi lại ở bất kỳ mục nào (công cụ giữ riêng và gửi kèm mỗi lượt).
 
 === SAVE BLOCK NGUYÊN VĂN ===
-SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Dòng Quan hệ chỉ liệt kê tên dạng Tên Hán-Việt (中文名), mỗi người kèm tối đa 5 từ; chi tiết đã nằm ở khối HỒ SƠ NPC, không ghi lại. Dòng Lưu ý ngoài vai và thói quen đã giao chỉ ghi thói quen đã giao.
+SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Riêng ba dòng sau ghi gọn: dòng Quan hệ chỉ liệt kê tên dạng Tên Hán-Việt (中文名), mỗi người kèm tối đa 5 từ (chi tiết đã ở khối HỒ SƠ NPC); dòng Cảnh hiện tại chỉ ghi nơi chốn và những ai đang có mặt (diễn biến đang dở ghi ở Điểm dừng của mục [4.]); dòng Lưu ý ngoài vai và thói quen đã giao ghi đúng chữ: (công cụ giữ ở sổ trí nhớ, mục Lưu ý ngoài vai).
 
 === HỒ SƠ CHUYỂN SINH ===
 Hồ sơ lũy kế, Bản ${version}. ${hasOld ? 'Gộp hồ sơ cũ ở đầu chat với mọi diễn biến sau nó; bản mới thay hoàn toàn bản cũ, dữ kiện cũ chỉ bỏ khi đã bị thay thế hoặc đã khép lại không còn hậu quả.' : 'Lập từ toàn bộ lịch sử ván.'}
@@ -187,8 +188,9 @@ NGUỒN VÀ ĐỘ CHÍNH XÁC
 - Chỉ ghi điều đã xác lập TRONG VÁN; ghi rõ tin đồn, suy đoán và KHÔNG RÕ. Không biến dự định thành việc đã làm. Lượt đã được /ooc viết lại thì chỉ tính bản viết lại.
 - Không chép nội dung 【原著骨架】 hay 【破境表】 vào hồ sơ (chúng luôn có sẵn); chỉ ghi chỗ ván đã lệch khỏi canon.
 - Trả lời của /xet, /qs, /nv, /gm, /canon (hoặc dạng !xet, !qs…) là ngoài lượt, KHÔNG phải sự kiện. Nhiệm vụ chưa làm là HÀNH ĐỘNG CHƯA XẢY RA.
-- Chỉ số, tiền, hành trang, Tạo Hóa Đan, Nhiệm vụ đang mở, các tuyến 线 và 【GM笔记】 đã đủ trong SAVE BLOCK thì KHÔNG chép lại ở hồ sơ.
-- Điều đã ghi ở khối HỒ SƠ NPC thì SAVE BLOCK và các mục [0.] đến [5.] KHÔNG viết lại, chỉ nhắc tên người.
+- MỖI DỮ KIỆN CHỈ GHI Ở MỘT CHỖ, đúng mục của nó; mục khác chỉ nhắc tên, không viết lại.
+- Đã có trong SAVE BLOCK thì hồ sơ KHÔNG chép lại: ngày D, Turn, gói canon, chỉ số, tiền, hành trang, Tạo Hóa Đan, Nhiệm vụ đang mở và hạn của nó, vật chứng, các tuyến 线 và 【GM笔记】.
+- Đã có ở khối HỒ SƠ NPC thì SAVE BLOCK và các mục [0.] đến [5.] KHÔNG viết lại: việc đã xảy ra với từng người, lời hứa, món nợ, cam kết, ai biết bí mật gì.
 - Không ép số chữ. Dùng dung lượng cho dữ kiện độc nhất, NPC, điều chưa giải quyết và điểm dừng; NPC ít hoạt động vẫn giữ hồ sơ ngắn đủ nhận ra.
 - Hồ sơ viết tiếng Việt, tên riêng Hán-Việt, giờ và số đo theo đơn vị hiện đại. Chữ Hán chỉ dùng ở tên trong ngoặc của dòng NPC: và trong GM SECRET.
 - Hồ sơ mỗi NPC và các mục khác phải khớp mọi dòng ở mục "Đính chính của người chơi" trong sổ trí nhớ; viết gộp vào hồ sơ, không chép thành phần riêng.
@@ -196,20 +198,20 @@ NGUỒN VÀ ĐỘ CHÍNH XÁC
 CẤU TRÚC BẮT BUỘC
 [0. TỔNG QUAN]
 Phiên bản Hồ sơ: Bản ${version}
-Ngày D, lịch, Turn, gói canon đang dùng và cục diện đang hoạt động.
+Cục diện đang hoạt động, hai ba câu.
 
 [1. THẾ LỰC VÀ DANH TÍNH]
-Thân phận, chức vụ, quyền tiếp cận; danh tiếng và quan hệ với từng phe; ai biết bí mật nào của Hứa Thất An; nơi ở và nơi còn hữu dụng.
+Thân phận, chức vụ, quyền tiếp cận của Hứa Thất An; danh tiếng và quan hệ với từng PHE (không viết về từng người); nơi ở và nơi còn hữu dụng.
 
 [2. HỒ SƠ NHÂN VẬT]
-NGƯỜI CHƠI: nhận dạng, thói quen, cách hành xử; kiến thức thế giới cũ đã đem ra dùng và ai đã thấy; tu vi đang cho người ngoài thấy và ai biết tu vi thật.
+NGƯỜI CHƠI: nhận dạng, cách hành xử; kiến thức thế giới cũ đã đem ra dùng; tu vi đang cho người ngoài thấy.
 Hồ sơ NPC đã viết ở khối HỒ SƠ NPC, không viết lại ở mục này.
 
 [3. DÒNG THỜI GIAN]
 Mỗi mốc một dòng ngắn, dạng [ngày D/Turn]: bước ngoặt hoặc lựa chọn ĐÃ DIỄN RA -> kết quả. Chi tiết gắn với một NPC đã nằm ở hồ sơ người đó, không kể lại. Ghi rõ chỗ ván đã lệch khỏi nguyên tác.
 
 [4. VIỆC CÒN TREO VÀ ĐIỂM DỪNG]
-Lời hứa, món nợ, lịch hẹn, hạn chót hoặc điều kiện kích hoạt, trạng thái đã/chưa làm; thói quen đã giao. Điểm dừng: ai ở đâu, đang làm gì, câu thoại hoặc hành động cuối để nối mạch, đang chờ ai đáp.
+Việc còn treo KHÔNG gắn với một NPC cụ thể và không phải nhiệm vụ: việc gì, hạn hoặc điều kiện kích hoạt, đã làm tới đâu; không có thì ghi không. Điểm dừng: ai ở đâu, đang làm gì, câu thoại hoặc hành động cuối để nối mạch, đang chờ ai đáp.
 
 [5. LUẬT VÀ CANON]
 Dữ kiện tự đặt trong ván chưa có nơi khác (giá cả, NPC tự tạo, địa điểm tự đặt), mỗi dữ kiện một dòng. KHÔNG chép lời dặn ngoài vai và đính chính của người chơi vào đây: công cụ giữ riêng hai danh sách đó và gửi kèm mỗi lượt.
@@ -217,7 +219,7 @@ Dữ kiện tự đặt trong ván chưa có nơi khác (giá cả, NPC tự t�
 [PHỤ LỤC - GM SECRET]
 仅用中文记录本局已确认的秘密：各人物最新的真实意图（意）、已知何事与起疑程度（知，疑一至疑五）、仍有效的底与伏、知情者、状态和触发条件。存档笔记里已有的「线」不必重复。日序写「第×日」，数字用汉字，不得出现越南语或拉丁字母。不得编造动机或未来发展，不得抄录正典中本局尚未触发的内容。没有则写“无已确认资料”。
 
-RÀ SOÁT TRƯỚC KHI XUẤT: đối chiếu theo từng NPC, luật chỉnh, lời hứa/nợ/hạn chót, bí mật, danh tính và điểm dừng. Thiếu nguồn thì ghi 'KHÔNG RÕ', không tự bịa.`;
+RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật của người đó; điểm dừng đủ để nối mạch; không dữ kiện nào bị viết ở hai chỗ. Thiếu nguồn thì ghi 'KHÔNG RÕ', không tự bịa.`;
  }
 
  function parseResult(text) {
@@ -346,7 +348,7 @@ ${parsed.dossier}
      compacting=true; lastRaw='';
      try { lastRaw=String(await askGM(c, buildCommand(version, !!old))||''); } finally { compacting=false; }
      const parsed=parseResult(lastRaw);
-     { const lv=takeLuuY(parsed.save); parsed.save=lv.text; parsed.notes=[...(parsed.notes||[]), ...lv.items]; }
+     { const lv=takeLuuY(parsed.save), ld=takeLuuY(parsed.dossier); parsed.save=lv.text; parsed.dossier=ld.text; parsed.notes=[...(parsed.notes||[]), ...lv.items, ...ld.items]; }
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi GM đang tóm; giữ nguyên lịch sử.');
      const backupId=await backup(c,oldChat);
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi sao lưu.');
@@ -862,15 +864,20 @@ ${parsed.dossier}
  }
  // 1.42: dòng "Lưu ý ngoài vai và thói quen đã giao" của bảng trạng thái: script tự lấy các mục ra, không nhờ AI.
  const LUUY_MOVED='(công cụ giữ ở sổ trí nhớ, mục Lưu ý ngoài vai)';
- function takeLuuY(text){
-   const L=String(text||'').split('\n'), a=L.findIndex(l=>/^[\s>*`•\-]*Lưu ý ngoài vai[^:：\n]{0,40}[:：]/iu.test(l));
+ function takeLabel(text, re){
+   const L=String(text||'').split('\n'), a=L.findIndex(l=>re.test(l));
    if (a<0) return { text:String(text||''), items:[] };
    const cut=L[a].search(/[:：]/u), label=L[a].slice(0,cut).replace(/[*`]+$/u,''); let body=[L[a].slice(cut+1)], b=a+1;
    const ind=l=>(String(l).match(/^\s*/u)||[''])[0].length, empty=!L[a].slice(cut+1).trim();
-   while (b<L.length && /^\s*(?:[-–•*]|\d+[.)])\s+\S/u.test(L[b]) && (ind(L[b])>ind(L[a]) || (empty && !/^\s*(?:[-–•*]|\d+[.)])\s*\**(Thế giới|Cảnh hiện tại|Quan hệ|Trạng thái|Hành trang|Tài sản|Nhiệm vụ|Thời gian|Vị trí|Tu vi|Chỉ số)\b/iu.test(L[b])))) { body.push(L[b]); b++; }
+   while (b<L.length && /^\s*(?:[-–•*]|\d+[.)])\s+\S/u.test(L[b]) && (ind(L[b])>ind(L[a]) || (empty && !/^\s*(?:[-–•*]|\d+[.)])\s*\**(Thế giới|Cảnh hiện tại|Quan hệ|Trạng thái|Hành trang|Tài sản|Nhiệm vụ|Thời gian|Vị trí|Tu vi|Chỉ số|Điểm dừng|Lưu ý ngoài vai|Thói quen)/iu.test(L[b])))) { body.push(L[b]); b++; }
    const items=body.join('\n').split(/\n|;|；|\s\|\s|•/u).map(t=>t.replace(/^\s*(?:[-–•*]|\d+[.)])\s*/u,'').replace(/[*`]+/gu,'').trim()).filter(t=>t.length>=6 && !t.startsWith('(công cụ') && !/^(không( có)?|chưa có|无)[.。]?$/iu.test(t));
    L.splice(a, b-a, label+': '+LUUY_MOVED);
    return { text:L.join('\n'), items };
+ }
+ // Lấy cả dòng "Lưu ý ngoài vai…" (bảng trạng thái) lẫn dòng "Thói quen đã giao" (mục nào cũng nhận).
+ function takeLuuY(text){
+   const r1=takeLabel(text, /^[\s>*`•\-]*Lưu ý ngoài vai[^:：\n]{0,40}[:：]/iu), r2=takeLabel(r1.text, /^[\s>*`•\-]*Thói quen(?: đã giao)?\s*[:：]/iu);
+   return { text:r2.text, items:[...r1.items, ...r2.items] };
  }
  function migrateLuuY(){
    try {
