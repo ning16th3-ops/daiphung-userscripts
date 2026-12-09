@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.40, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.41, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.41: đầu bảng Trí nhớ có dòng tình trạng: bản script, bản luật, gói canon đang dùng và lấy từ đâu (GitHub, bản đã lưu, hay trong thẻ).
 // 1.40: lệnh tóm tắt thêm khối LỜI DẶN (AI gom mọi lời dặn ngoài vai đang rải trong gói); script đưa vào Lưu ý ngoài vai, gói mới không ghi lời dặn ở đâu nữa.
 // 1.39: luật (luat.txt) và canon (canon.json trỏ tới tệp gói) cũng tải từ kho GitHub; không còn đọc Google Doc.
 // 1.38: script đặt ở GitHub (kho daiphung-userscripts, tauritavern/DaiPhung_script.js), thẻ từ 1012a tự tải; mục [5.] của gói không còn chép lời dặn ngoài vai và đính chính (hai danh sách đó công cụ giữ riêng).
@@ -62,6 +63,8 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
+ const SCRIPT_VER='1.41';
+ let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  async function fetchGh(name, ms) {
    const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),ms||8000);
@@ -84,7 +87,7 @@
    try {
      if (typeof HOST.fetch!=='function') return;
      const txt=await fetchGh(RULES_FILE, 8000);
-     if (ttOf(txt) && txt.length>5000) { rulesOnline=txt; try { HOST.localStorage?.setItem(RULES_CACHE, txt); } catch {} }
+     if (ttOf(txt) && txt.length>5000) { rulesFetched=true; rulesOnline=txt; try { HOST.localStorage?.setItem(RULES_CACHE, txt); } catch {} }
      else console.warn('[Đại Phụng] không đọc được luật trên GitHub, dùng bản lưu hoặc luật trong thẻ');
    } catch (e) { console.warn('[Đại Phụng] tải luật từ GitHub lỗi', e); }
  }
@@ -125,6 +128,7 @@
      if (typeof HOST.fetch!=='function') return;
      let ptr=null; try { ptr=JSON.parse(await fetchGh(CANON_PTR, 8000)); } catch {}
      if (!ptr || ptr.dp!=='tro' || !/^[\w.-]{5,80}\.txt$/.test(String(ptr.canon||''))) { console.warn('[Đại Phụng] không đọc được canon.json trên GitHub, dùng bản lưu hoặc canon trong thẻ'); return; }
+     canonFetched=true;
      if (canonOnline && canonOnline.id===ptr.canon) return;
      const text=await fetchGh(ptr.canon, 15000);
      if (text.length>10000 && !/^\s*</.test(text)) {
@@ -937,6 +941,15 @@ ${parsed.dossier}
    } catch (e) { tell('error','Rà lại không thành công: '+((e&&e.message)||e),{timeOut:10000}); return null; }
    finally { busy=false; }
  }
+ // 1.41: một dòng cho biết đang chạy bản nào và lấy từ đâu.
+ function statusLine(){
+   const c=getCtx(), LS=(()=>{ try { return HOST.localStorage; } catch { return null; } })();
+   const verIn=k=>{ try { return (String(LS?.getItem(k)||'').slice(0,400).match(/Bản (\d+(?:\.\d+)+)/)||[])[1]||''; } catch { return ''; } };
+   const sFrom=verIn('dp_script_gh_v1')===SCRIPT_VER ? 'GitHub' : (verIn('dp_script_cache_v1')===SCRIPT_VER ? 'Google Doc' : 'trong thẻ');
+   const a=activeRules(c), tt=ttOf(a.text), rFrom=a.online ? (rulesFetched?'GitHub':'bản GitHub đã lưu') : (rulesFetched?'trong thẻ, GitHub không mới hơn':'trong thẻ, chưa tải được GitHub');
+   const cn=canonOf(c), cFrom=cn && cn.online ? (canonFetched?'GitHub':'bản GitHub đã lưu') : (canonFetched?'trong thẻ':'trong thẻ, chưa tải được GitHub');
+   return 'Script '+SCRIPT_VER+' ('+sFrom+') · Luật '+(tt?'TT'+tt[1]:'không rõ')+' ('+rFrom+') · Canon '+((cn && (cn.ten||cn.file))||'không có')+' ('+cFrom+')';
+ }
  function moKhungNho(){
    migrateNotes(); migrateSec5();
    const c=getCtx(), d=HOST.document, mem=buildMemory(c.chat), keys=presentKeys(mem, c.chat);
@@ -951,6 +964,7 @@ ${parsed.dossier}
    const top=el('div','','display:flex;align-items:center;margin-bottom:6px;'); top.appendChild(el('div','Sổ trí nhớ GM','flex:1;font-weight:700;font-size:15px;'));
    top.appendChild(nut('Rà lại', async b=>{ if (b.disabled) return; b.disabled=true; b.textContent='Đang rà…'; const r=await raLai(); if (r && !r.length) tell('success','AI không thấy dòng nào lỗi thời.'); if (khungNho===box) moKhungNho(); }));
    top.appendChild(nut('Đóng',()=>dongKhungNho())); box.appendChild(top);
+   try { box.appendChild(el('div', statusLine(), 'opacity:.75;font-size:12px;')); } catch (e) { console.warn('[Đại Phụng tình trạng]', e); }
    const head=t=>box.appendChild(el('div',t,'margin-top:10px;font-weight:600;opacity:.85;'));
    const dong=(txt, onSua, onXoa, ra, onTheo)=>{
      const w=el('div','','padding:8px 0;border-top:1px solid rgba(255,255,255,.12);'), r=el('div','','display:flex;align-items:flex-start;');
@@ -1537,5 +1551,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,addNotesFrom,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,addNotesFrom,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
