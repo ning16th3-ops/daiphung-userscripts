@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.41, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.42, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.42: dòng "Lưu ý ngoài vai và thói quen đã giao" của bảng trạng thái do script tự chuyển sang nút Trí nhớ (khi mở app và mỗi lần tóm tắt, cắt khỏi gói mới), không nhờ AI; khối LỜI DẶN nhận cả khi tiêu đề lệch kiểu; chỉ bỏ dòng trùng nguyên văn.
 // 1.41: đầu bảng Trí nhớ có dòng tình trạng: bản script, bản luật, gói canon đang dùng và lấy từ đâu (GitHub, bản đã lưu, hay trong thẻ).
 // 1.40: lệnh tóm tắt thêm khối LỜI DẶN (AI gom mọi lời dặn ngoài vai đang rải trong gói); script đưa vào Lưu ý ngoài vai, gói mới không ghi lời dặn ở đâu nữa.
 // 1.39: luật (luat.txt) và canon (canon.json trỏ tới tệp gói) cũng tải từ kho GitHub; không còn đọc Google Doc.
@@ -63,7 +64,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.41';
+ const SCRIPT_VER='1.42';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  async function fetchGh(name, ms) {
@@ -220,7 +221,12 @@ RÀ SOÁT TRƯỚC KHI XUẤT: đối chiếu theo từng NPC, luật chỉnh, l
  }
 
  function parseResult(text) {
-     const plain = String(text).replace(/^[ \t]*```[^\n]*$/gm, '').trim();
+     let plain = String(text).replace(/^[ \t]*```[^\n]*$/gm, '').trim();
+     // 1.42: khối LỜI DẶN được rút ra trước, đứng ở đâu cũng nhận, tiêu đề có thêm dấu #, *, = hay không cũng nhận.
+     const hdrOf = l => { const k = String(l).trim().replace(/^[#*`>=\s]+|[#*`=:：\s]+$/gu, ''); return /^(LỜI DẶN|HỒ SƠ NPC|SAVE BLOCK NGUYÊN VĂN|HỒ SƠ CHUYỂN SINH)$/u.test(k) ? k : ''; };
+     const danLines = [];
+     { const L = plain.split(NL1), a = L.findIndex(l => hdrOf(l) === 'LỜI DẶN');
+       if (a >= 0) { let b = a + 1; while (b < L.length && !hdrOf(L[b]) && !/BẢNG TRẠNG THÁI/u.test(L[b]) && !/^\s*\[0\./u.test(L[b]) && !NPC_HEAD.test(L[b])) b++; danLines.push(...L.slice(a + 1, b)); L.splice(a, b - a); plain = L.join(NL1); } }
      const mSave = plain.match(/^.*BẢNG TRẠNG THÁI.*$/mu);
      const iD = plain.indexOf('[0.');
      if (!mSave) throw new Error('Không thấy SAVE BLOCK (thiếu dòng tiêu đề bảng trạng thái).');
@@ -229,14 +235,8 @@ RÀ SOÁT TRƯỚC KHI XUẤT: đối chiếu theo từng NPC, luật chỉnh, l
      const save = plain.slice(mSave.index, iD).replace(/\n[^\n]*HỒ SƠ CHUYỂN SINH[\s\S]*$/u, '').trim();
      let dossier = plain.slice(iD).trim();
      // 1.37: khối HỒ SƠ NPC viết trước được ghép vào cuối mục [2.]; hồ sơ NPC lỡ viết lại trong mục [2.] thì bỏ.
-     // 1.40: phần đứng trước SAVE BLOCK chia theo dòng tiêu đề: khối LỜI DẶN và khối HỒ SƠ NPC.
-     let sect = ''; const leadLines = [], danLines = [];
-     for (const l of plain.slice(0, mSave.index).split(NL1)) {
-       const h = l.trim().match(/^===\s*(.+?)\s*===$/u);
-       if (h) { sect = /LỜI DẶN/u.test(h[1]) ? 'dan' : ''; continue; }
-       (sect === 'dan' ? danLines : leadLines).push(l);
-     }
-     const notes = danLines.map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)])\s*/u, '').trim()).filter(t => t.length >= 8 && !/^(không( có)?|chưa có|无)[.。]?$/iu.test(t));
+     const leadLines = plain.slice(0, mSave.index).split(NL1).filter(l => !hdrOf(l));
+     const notes = danLines.map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)])\s*/u, '').trim()).filter(t => t.length >= 8 && !/^(không( có)?|chưa có|无)[.。]?$/iu.test(t) && !/^Lời dặn ngoài vai chỉ ghi ở khối này/iu.test(t));
      const k0 = leadLines.findIndex(l => NPC_HEAD.test(l));
      if (k0 >= 0) {
        const npcBlock = leadLines.slice(k0).join(NL1).trim(), dl = dossier.split(NL1);
@@ -327,7 +327,7 @@ ${parsed.dossier}
  async function compact() {
    if(busy) return;
    const c=getCtx();
-   migrateSec5();
+   migrateSec5(); migrateLuuY();
    if(!c.chatId || c.groupId){tell('warning','Chỉ hỗ trợ chat đơn đã mở, không áp dụng chat nhóm.');return;}
    const userTurns=c.chat.filter(m=>m.is_user&&!isPacket(m)).length;
    if(userTurns<Math.max(MIN_TURNS,KEEP_TURNS+1)){tell('info','Chat mới có '+userTurns+' lượt, chưa cần tóm tắt.');return;}
@@ -346,6 +346,7 @@ ${parsed.dossier}
      compacting=true; lastRaw='';
      try { lastRaw=String(await askGM(c, buildCommand(version, !!old))||''); } finally { compacting=false; }
      const parsed=parseResult(lastRaw);
+     { const lv=takeLuuY(parsed.save); parsed.save=lv.text; parsed.notes=[...(parsed.notes||[]), ...lv.items]; }
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi GM đang tóm; giữ nguyên lịch sử.');
      const backupId=await backup(c,oldChat);
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi sao lưu.');
@@ -367,7 +368,7 @@ ${parsed.dossier}
      }
      await c.reloadCurrentChat();
      const sz=await sizeOf(c,lastRaw);
-     try { const nd=addNotesFrom(parsed.notes); if (nd) tell('info','Đã gom '+nd+' lời dặn từ gói ký ức vào Lưu ý ngoài vai (xem, sửa, xoá ở nút Trí nhớ).',{timeOut:12000}); } catch (e) { console.warn('[Đại Phụng gom lời dặn]', e); }
+     try { const nd=addNotesFrom(parsed.notes); try { const m2=buildMemory(getCtx().chat); if (m2.packetIndex>=0) getCtx().chatMetadata.dp_luuy_moved=fnv(takeLuuY(getCtx().chat[m2.packetIndex].mes).items.join('|')); } catch {} if (nd) tell('info','Đã gom '+nd+' lời dặn và thói quen từ gói ký ức vào Lưu ý ngoài vai (xem, sửa, xoá ở nút Trí nhớ).',{timeOut:12000}); } catch (e) { console.warn('[Đại Phụng gom lời dặn]', e); }
      tell('success','Đã dọn: chat chỉ còn gói ký ức Bản '+version+(kept.length?' + '+kept.length+' tin cuối':'')+'. Bản sao lưu: '+backupId+'. Bài tóm ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token.');
      if (sz>0.7*SUMMARY_TOKENS) tell('warning','Bài tóm đã dài ≈ '+Math.round(sz/1000)+'k, quá 70% giới hạn '+Math.round(SUMMARY_TOKENS/1000)+'k. Báo Claude để tách việc tóm thành 2 lần trước khi bị cắt.',{timeOut:0,extendedTimeOut:0,closeButton:true});
    } catch(err) {
@@ -851,13 +852,37 @@ ${parsed.dossier}
    return out;
  }
  // 1.40: thêm các dòng lời dặn (khối LỜI DẶN của lần tóm tắt) vào Lưu ý ngoài vai, bỏ dòng trùng với lưu ý hoặc đính chính đã có.
- function addNotesFrom(lines){
+ function addNotesFrom(lines, src){
    const c=getCtx(); if (!c.chatMetadata || !Array.isArray(lines) || !lines.length) return 0;
-   const list=notesOf().slice(), have=[...list.map(n=>normTxt(n.t)), ...chinhOf().list.map(e=>normTxt(e.t))], turn=turnNow(c)||0;
+   const list=notesOf().slice(), have=new Set([...list.map(n=>normTxt(n.t)), ...chinhOf().list.map(e=>normTxt(e.t))]), turn=turnNow(c)||0;
    let n=0;
-   for (const t of lines) { const k=normTxt(t); if (!k || have.some(h=>h===k || h.includes(k) || k.includes(h))) continue; list.push({t, at:Date.now()+n, turn, src:'tomtat'}); have.push(k); n++; }
+   for (const t of lines) { const k=normTxt(t); if (!k || have.has(k)) continue; list.push({t, at:Date.now()+n, turn, src:src||'tomtat'}); have.add(k); n++; }
    if (n) saveNotes(list);
    return n;
+ }
+ // 1.42: dòng "Lưu ý ngoài vai và thói quen đã giao" của bảng trạng thái: script tự lấy các mục ra, không nhờ AI.
+ const LUUY_MOVED='(công cụ giữ ở sổ trí nhớ, mục Lưu ý ngoài vai)';
+ function takeLuuY(text){
+   const L=String(text||'').split('\n'), a=L.findIndex(l=>/^[\s>*`•\-]*Lưu ý ngoài vai[^:：\n]{0,40}[:：]/iu.test(l));
+   if (a<0) return { text:String(text||''), items:[] };
+   const cut=L[a].search(/[:：]/u), label=L[a].slice(0,cut).replace(/[*`]+$/u,''); let body=[L[a].slice(cut+1)], b=a+1;
+   const ind=l=>(String(l).match(/^\s*/u)||[''])[0].length, empty=!L[a].slice(cut+1).trim();
+   while (b<L.length && /^\s*(?:[-–•*]|\d+[.)])\s+\S/u.test(L[b]) && (ind(L[b])>ind(L[a]) || (empty && !/^\s*(?:[-–•*]|\d+[.)])\s*\**(Thế giới|Cảnh hiện tại|Quan hệ|Trạng thái|Hành trang|Tài sản|Nhiệm vụ|Thời gian|Vị trí|Tu vi|Chỉ số)\b/iu.test(L[b])))) { body.push(L[b]); b++; }
+   const items=body.join('\n').split(/\n|;|；|\s\|\s|•/u).map(t=>t.replace(/^\s*(?:[-–•*]|\d+[.)])\s*/u,'').replace(/[*`]+/gu,'').trim()).filter(t=>t.length>=6 && !t.startsWith('(công cụ') && !/^(không( có)?|chưa có|无)[.。]?$/iu.test(t));
+   L.splice(a, b-a, label+': '+LUUY_MOVED);
+   return { text:L.join('\n'), items };
+ }
+ function migrateLuuY(){
+   try {
+     const c=getCtx(); if (!c.chatMetadata) return 0;
+     const mem=buildMemory(c.chat); if (mem.packetIndex<0) return 0;
+     const items=takeLuuY(c.chat[mem.packetIndex].mes).items; if (!items.length) return 0;
+     const key=fnv(items.join('|')); if (c.chatMetadata.dp_luuy_moved===key) return 0;
+     c.chatMetadata.dp_luuy_moved=key;
+     const n=addNotesFrom(items, 'goi'); if (!n) { try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+     if (n) tell('info','Đã chuyển '+n+' mục ở dòng Lưu ý ngoài vai và thói quen đã giao của gói ký ức sang nút Trí nhớ.',{timeOut:10000});
+     return n;
+   } catch (e) { console.warn('[Đại Phụng chuyển lưu ý]', e); return 0; }
  }
  function migrateSec5(){
    try {
@@ -873,7 +898,7 @@ ${parsed.dossier}
  }
  function memoryPrompt(data) {
    try {
-     migrateSec5();
+     migrateSec5(); migrateLuuY();
      if (!data || data.dryRun || !Array.isArray(data.chat) || !data.chat.length) return;
      migrateNotes();
      const c=getCtx(), mem=buildMemory(c.chat), keys=presentKeys(mem, c.chat), full=compacting;
@@ -951,7 +976,7 @@ ${parsed.dossier}
    return 'Script '+SCRIPT_VER+' ('+sFrom+') · Luật '+(tt?'TT'+tt[1]:'không rõ')+' ('+rFrom+') · Canon '+((cn && (cn.ten||cn.file))||'không có')+' ('+cFrom+')';
  }
  function moKhungNho(){
-   migrateNotes(); migrateSec5();
+   migrateNotes(); migrateSec5(); migrateLuuY();
    const c=getCtx(), d=HOST.document, mem=buildMemory(c.chat), keys=presentKeys(mem, c.chat);
    dongKhungNho();
    const box=d.createElement('div'); box.className='dp-khung-nho';
@@ -1551,5 +1576,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,addNotesFrom,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,addNotesFrom,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
