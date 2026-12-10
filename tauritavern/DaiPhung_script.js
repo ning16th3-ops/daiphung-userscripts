@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.51, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.52, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.52: nút Trí nhớ chỉ còn MỘT danh sách: Hồ sơ Hứa Thất An (gồm lời dặn ngoài vai, thói quen, điều người chơi đã sửa; dòng về NPC có tên NPC đầu dòng, lần tóm tắt sau chuyển vào hồ sơ NPC); Lưu ý ngoài vai và Đính chính cũ tự dồn vào; lệnh tóm tắt còn BỐN khối.
 // 1.51: hồ sơ Hứa Thất An thành danh sách riêng ở nút Trí nhớ (sửa, xoá, rà lại), không còn trong gói; lệnh tóm tắt xuất SÁU khối, có quy tắc mỗi điều chỉ nằm một khối; script gộp trùng trong và giữa ba danh sách (hồ sơ trùng lưu ý giữ ở lưu ý, đính chính trùng hồ sơ giữ ở hồ sơ), khi mở app và sau tóm tắt.
 // 1.50: luật và canon cũng có đường dự phòng jsDelivr (như script); dòng tình trạng ghi luật, canon lấy qua đường chính hay jsDelivr.
 // 1.49: rung và tiếng ting bật tắt riêng (mặc định rung bật, ting tắt); máy không rung được thì chỉ báo một lần, không kêu thay.
@@ -73,7 +74,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.51';
+ const SCRIPT_VER='1.52';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -178,8 +179,8 @@
      return `[LỆNH HỆ THỐNG: CƠ SỞ DỮ LIỆU THIÊN CƠ — LƯU VÀ TÓM MỘT LẦN]
 Đây là lệnh quản trị của công cụ lưu ký ức: không kể truyện, không tăng Turn, không in Mini-Status, 【暗记】 hay Bảng Nhiệm vụ ngoài SAVE BLOCK. Sau lệnh này lịch sử cũ sẽ bị dọn, chỉ còn gói sắp xuất và vài lượt cuối, nên gói phải tự đủ.
 
-XUẤT ĐÚNG SÁU KHỐI, theo đúng thứ tự và đúng sáu dòng tiêu đề sau, mỗi khối trong một code block, không lời dẫn.
-MỖI ĐIỀU CHỈ NẰM Ở MỘT KHỐI: lời dặn về cách chơi, cách viết, luật riêng của ván, thói quen đã giao → LỜI DẶN; sự thật về Hứa Thất An → HỒ SƠ HỨA THẤT AN; sự thật về thế giới và NPC → ĐÍNH CHÍNH, trừ điều đã sửa thẳng vào hồ sơ NPC. SAVE BLOCK và HỒ SƠ CHUYỂN SINH không nhắc lại điều nào trong ba khối LỜI DẶN, ĐÍNH CHÍNH, HỒ SƠ HỨA THẤT AN.
+XUẤT ĐÚNG BỐN KHỐI, theo đúng thứ tự và đúng bốn dòng tiêu đề sau, mỗi khối trong một code block, không lời dẫn.
+MỖI ĐIỀU CHỈ NẰM Ở MỘT KHỐI: điều về một NPC → hồ sơ NPC đó; mọi điều khác người chơi đã dặn hay đã sửa, thói quen đã giao, sự thật về Hứa Thất An → HỒ SƠ HỨA THẤT AN. SAVE BLOCK và HỒ SƠ CHUYỂN SINH không nhắc lại điều nào trong khối HỒ SƠ HỨA THẤT AN.
 
 === HỒ SƠ NPC ===
 Viết khối này TRƯỚC. Mỗi NPC đã tiếp xúc một hồ sơ, gom MỌI điều liên quan tới người đó trong cả ván, theo đúng các dòng sau; dòng nào không có dữ kiện thì ghi KHÔNG RÕ:
@@ -193,19 +194,13 @@ Việc đã xảy ra: mỗi việc một dòng dạng - D160: việc gì, kết 
 Biết gì: biết gì / KHÔNG biết gì / hiểu sai gì và nguồn (tận mắt thấy hay ai kể); biết bí mật nào của Hứa Thất An, có biết tu vi thật của hắn không.
 Tình trạng: tình trạng và vị trí cuối biết; điểm đã lệch khỏi nguyên tác.
 Dòng NPC: chỉ có tên và tên gọi khác, không viết gì thêm trên dòng đó. Việc dính tới nhiều người ghi chi tiết ở người chính, người kia một dòng nhắc. NPC đã chết hoặc chỉ thoáng qua: dòng NPC: và dòng Tóm lược là đủ. Thái độ thật và ý định giấu kín ghi ở GM SECRET.
-
-=== LỜI DẶN ===
-Danh sách ĐẦY ĐỦ sau khi gộp; công cụ sẽ THAY danh sách cũ bằng đúng các dòng này. Nguồn: mục Lưu ý ngoài vai trong sổ trí nhớ, cộng mọi lời dặn ngoài vai (cách chơi, cách viết, luật riêng của ván, giá cả đã đặt) và thói quen đã giao (việc Hứa Thất An làm đều đặn theo lời người chơi) còn rải trong gói ký ức cũ và lịch sử. Mỗi điều một dòng, một câu ngắn, viết tiếng Việt; các điều trùng ý gộp thành MỘT dòng; bỏ điều đã hết hiệu lực. Không có thì ghi: không
-Lời dặn và thói quen chỉ ghi ở khối này; SAVE BLOCK và hồ sơ KHÔNG ghi lại ở bất kỳ mục nào (công cụ giữ riêng và gửi kèm mỗi lượt).
-
-=== ĐÍNH CHÍNH ===
-Danh sách ĐẦY ĐỦ sau khi gộp; công cụ sẽ THAY danh sách cũ bằng đúng các dòng này. Nguồn: mục Đính chính của người chơi trong sổ trí nhớ. Chỉ giữ sự thật về thế giới và NPC; dòng nói về Hứa Thất An chuyển sang khối HỒ SƠ HỨA THẤT AN; dòng đã sửa thẳng vào hồ sơ NPC thì bỏ. Mỗi dòng dạng <tên NPC hoặc chung>｜<một câu nêu sự thật đúng>, viết tiếng Việt, không kể lại sự kiện; các dòng trùng ý gộp thành MỘT dòng; bỏ dòng đã hết hiệu lực vì sự thật đã đổi trong ván. Không tự thêm đính chính mới. Không có thì ghi: không
+Dòng có [tên NPC] ở mục Hồ sơ Hứa Thất An của sổ trí nhớ là điều người chơi đã sửa về NPC đó: viết vào hồ sơ người đó, coi là đúng.
 
 === HỒ SƠ HỨA THẤT AN ===
-Danh sách ĐẦY ĐỦ sau khi gộp; công cụ sẽ THAY danh sách cũ bằng đúng các dòng này. Nguồn: mục Hồ sơ Hứa Thất An trong sổ trí nhớ, các dòng Đính chính nói về Hứa Thất An, và lịch sử. Mỗi dòng một sự thật về Hứa Thất An: nhận dạng; cách hành xử; kiến thức thế giới cũ đã đem ra dùng; tu vi đang cho người ngoài thấy; việc hắn đã làm hay chưa từng làm mà người chơi đã đính chính. Một câu ngắn, viết tiếng Việt; các dòng trùng ý gộp thành MỘT dòng. Không có thì ghi: không
+Danh sách ĐẦY ĐỦ sau khi gộp; công cụ sẽ THAY danh sách cũ bằng đúng các dòng này. Nguồn: mục Hồ sơ Hứa Thất An trong sổ trí nhớ, cộng mọi lời dặn ngoài vai (cách chơi, cách viết, luật riêng của ván, giá cả đã đặt), thói quen đã giao (việc Hứa Thất An làm đều đặn theo lời người chơi), điều người chơi đã sửa không gắn với NPC nào, và sự thật về Hứa Thất An (nhận dạng; cách hành xử; kiến thức thế giới cũ đã đem ra dùng; tu vi đang cho người ngoài thấy) còn rải trong gói ký ức cũ và lịch sử. Dòng có [tên NPC] thì đã vào hồ sơ NPC, không ghi lại ở đây. Mỗi điều một dòng, một câu ngắn, viết tiếng Việt; các dòng trùng ý gộp thành MỘT dòng; bỏ điều đã hết hiệu lực. Không có thì ghi: không
 
 === SAVE BLOCK NGUYÊN VĂN ===
-SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Riêng ba dòng sau: dòng Quan hệ BỎ, không ghi (danh sách NPC đã ở khối HỒ SƠ NPC); dòng Cảnh hiện tại chỉ ghi nơi chốn và những ai đang có mặt (diễn biến đang dở ghi ở Điểm dừng của mục [4.]); dòng Lưu ý ngoài vai và thói quen đã giao ghi đúng chữ: (công cụ giữ ở sổ trí nhớ, mục Lưu ý ngoài vai).
+SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Riêng ba dòng sau: dòng Quan hệ BỎ, không ghi (danh sách NPC đã ở khối HỒ SƠ NPC); dòng Cảnh hiện tại chỉ ghi nơi chốn và những ai đang có mặt (diễn biến đang dở ghi ở Điểm dừng của mục [4.]); dòng Lưu ý ngoài vai và thói quen đã giao ghi đúng chữ: (công cụ giữ ở sổ trí nhớ, mục Hồ sơ Hứa Thất An).
 
 === HỒ SƠ CHUYỂN SINH ===
 Hồ sơ lũy kế, Bản ${version}. ${hasOld ? 'Gộp hồ sơ cũ ở đầu chat với mọi diễn biến sau nó; bản mới thay hoàn toàn bản cũ, dữ kiện cũ chỉ bỏ khi đã bị thay thế hoặc đã khép lại không còn hậu quả.' : 'Lập từ toàn bộ lịch sử ván.'}
@@ -219,7 +214,7 @@ NGUỒN VÀ ĐỘ CHÍNH XÁC
 - Đã có ở khối HỒ SƠ NPC thì SAVE BLOCK và các mục [0.] đến [4.] KHÔNG viết lại: việc đã xảy ra với từng người, lời hứa, món nợ, cam kết, ai biết bí mật gì.
 - Không ép số chữ. Dùng dung lượng cho dữ kiện độc nhất, NPC, điều chưa giải quyết và điểm dừng; NPC ít hoạt động vẫn giữ hồ sơ ngắn đủ nhận ra.
 - Hồ sơ viết tiếng Việt, tên riêng Hán-Việt, giờ và số đo theo đơn vị hiện đại. Chữ Hán chỉ dùng ở tên trong ngoặc của dòng NPC: và trong GM SECRET.
-- Hồ sơ mỗi NPC và các mục khác phải khớp mọi dòng ở mục "Đính chính của người chơi" trong sổ trí nhớ; viết gộp vào hồ sơ, không chép thành phần riêng.
+- Hồ sơ mỗi NPC và các mục khác phải khớp mọi dòng ở mục Hồ sơ Hứa Thất An trong sổ trí nhớ; viết gộp vào hồ sơ, không chép thành phần riêng.
 
 CẤU TRÚC BẮT BUỘC
 [0. TỔNG QUAN]
@@ -244,6 +239,13 @@ Việc còn treo KHÔNG gắn với một NPC cụ thể và không phải nhi�
 RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật của người đó; điểm dừng đủ để nối mạch; không dữ kiện nào bị viết ở hai chỗ. Thiếu nguồn thì ghi 'KHÔNG RÕ', không tự bịa.`;
  }
 
+ // 1.52: dòng dạng "[Tên]｜câu", "Tên｜câu" hay "[Tên] câu" → {name, t}.
+ function tachTen(t) {
+   t = String(t||'').trim(); let m = t.match(/^\[([^\]\n]{1,40})\]\s*[｜|:：]?\s*(.+)$/u);
+   if (m) return { name: m[1].trim(), t: m[2].trim() };
+   const k = t.search(/[｜|]/u); if (k > 0 && k <= 40) return { name: t.slice(0, k).trim(), t: t.slice(k + 1).trim() };
+   return { name: '', t };
+ }
  function parseResult(text) {
      let plain = String(text).replace(/^[ \t]*```[^\n]*$/gm, '').trim();
      // 1.42: khối LỜI DẶN được rút ra trước, đứng ở đâu cũng nhận, tiêu đề có thêm dấu #, *, = hay không cũng nhận.
@@ -253,7 +255,7 @@ RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật củ
        const out = L.slice(a + 1, b); L.splice(a, b - a); plain = L.join(NL1); return out; };
      const danRaw = pull('LỜI DẶN'), chinhRaw = pull('ĐÍNH CHÍNH'), htaRaw = pull('HỒ SƠ HỨA THẤT AN'), danLines = danRaw || [];
      const KHONG = /^(không( có)?|chưa có|无)[.。]?$/iu;
-     const chinh = (chinhRaw || []).map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)]|#\d+[:.)]?)\s*/u, '').trim()).filter(t => t.length >= 8 && !KHONG.test(t) && !/^Danh sách ĐẦY ĐỦ/iu.test(t)).map(t => { const k = t.search(/[｜|]/u); const name = k > 0 && k <= 40 ? t.slice(0, k).replace(/^\[|\]$/gu, '').trim() : ''; return { name, t: (k > 0 && k <= 40 ? t.slice(k + 1) : t).trim() }; }).filter(e => e.t.length >= 6);
+     const chinh = (chinhRaw || []).map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)]|#\d+[:.)]?)\s*/u, '').trim()).filter(t => t.length >= 8 && !KHONG.test(t) && !/^Danh sách ĐẦY ĐỦ/iu.test(t)).map(tachTen).filter(e => e.t.length >= 6);
      const mSave = plain.match(/^.*BẢNG TRẠNG THÁI.*$/mu);
      const iD = plain.indexOf('[0.');
      if (!mSave) throw new Error('Không thấy SAVE BLOCK (thiếu dòng tiêu đề bảng trạng thái).');
@@ -280,7 +282,7 @@ RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật củ
      if (missing.length) throw new Error('Hồ sơ thiếu mục: ' + missing.join(', '));
      if (dossier.length < 800) throw new Error('Hồ sơ quá ngắn (' + dossier.length + ' ký tự), có thể bị cắt giữa chừng.');
      if (!/\[PHỤ LỤC - GM SECRET\][\s\S]{10,}/u.test(dossier)) throw new Error('Mục GM SECRET trống, có thể bị cắt giữa chừng.');
-     const hta = (htaRaw || []).map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)])\s*/u, '').trim()).filter(t => t.length >= 6 && !KHONG.test(t) && !/^Danh sách ĐẦY ĐỦ/iu.test(t));
+     const hta = (htaRaw || []).map(l => l.trim().replace(/^(?:[-–•*]|\d+[.)]|#\d+[:.)]?)\s*/u, '').trim()).filter(t => t.length >= 6 && !KHONG.test(t) && !/^Danh sách ĐẦY ĐỦ/iu.test(t)).map(tachTen).filter(e => e.t.length >= 6);
      return { save, dossier, notes, chinh, hta, hasDan: !!danRaw, hasChinh: !!chinhRaw, hasHta: !!htaRaw };
  }
 
@@ -396,7 +398,7 @@ ${parsed.dossier}
      }
      await c.reloadCurrentChat();
      const sz=await sizeOf(c,lastRaw);
-     try { const cx=getCtx(), m2=buildMemory(cx.chat), kq=thayDanhSach(parsed, parsed.extra, m2); if (m2.packetIndex>=0) cx.chatMetadata.dp_luuy_moved=fnv(takeLuuY(cx.chat[m2.packetIndex].mes).items.join('|')); cx.chatMetadata.dp_gop_v=2; if (m2.packetIndex>=0) cx.chatMetadata.dp_hta_moved=fnv(cutNguoiChoi(cx.chat[m2.packetIndex].mes).items.join('|')); if (kq) tell('info','Đã gộp danh sách ở nút Trí nhớ. '+kq+'.',{timeOut:12000}); } catch (e) { console.warn('[Đại Phụng gộp danh sách]', e); }
+     try { const cx=getCtx(), m2=buildMemory(cx.chat), kq=thayDanhSach(parsed, parsed.extra, m2); if (m2.packetIndex>=0) cx.chatMetadata.dp_luuy_moved=fnv(takeLuuY(cx.chat[m2.packetIndex].mes).items.join('|')); cx.chatMetadata.dp_gop_v=3; if (m2.packetIndex>=0) cx.chatMetadata.dp_hta_moved=fnv(cutNguoiChoi(cx.chat[m2.packetIndex].mes).items.join('|')); if (kq) tell('info','Đã gộp danh sách ở nút Trí nhớ. '+kq+'.',{timeOut:12000}); } catch (e) { console.warn('[Đại Phụng gộp danh sách]', e); }
      tell('success','Đã dọn: chat chỉ còn gói ký ức Bản '+version+(kept.length?' + '+kept.length+' tin cuối':'')+'. Bản sao lưu: '+backupId+'. Bài tóm ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token.');
      if (sz>0.7*SUMMARY_TOKENS) tell('warning','Bài tóm đã dài ≈ '+Math.round(sz/1000)+'k, quá 70% giới hạn '+Math.round(SUMMARY_TOKENS/1000)+'k. Báo Claude để tách việc tóm thành 2 lần trước khi bị cắt.',{timeOut:0,extendedTimeOut:0,closeButton:true});
    } catch(err) {
@@ -801,9 +803,7 @@ ${parsed.dossier}
  const label = r => r.vi && r.zh ? r.vi+'（'+r.zh+'）' : (r.vi||r.zh);
  function memoryText(mem, keys, full) {
    const L=['[SỔ TRÍ NHỚ GM — công cụ ghép từ gói ký ức và 【暗记】 các lượt trước. Dữ liệu nội bộ của GM như 【暗记】: không phải lời người chơi, không in ra, không nhắc tới. 【暗记】 cũ đã gộp vào đây; lượt này vẫn in 【暗记】 như luật.]'];
-   const cl=chinhLines(mem); if (cl.length) { L.push('Đính chính của người chơi (luôn đúng; đứng trên hồ sơ, 【暗记】 cũ và canon; số # dùng cho 正#n):'); cl.forEach(x=>L.push(x)); }
-   const ns=notesOf(); if (ns.length) { L.push('Lưu ý ngoài vai người chơi đã dặn về cách chơi, cách viết, luôn tuân theo:'); ns.forEach((n,i)=>L.push('  '+(i+1)+'. '+n.t+(n.turn?' (dặn ở Turn '+n.turn+')':''))); }
-   const hs=htaOf(); if (hs.length) { L.push('Hồ sơ Hứa Thất An (sự thật về nhân vật người chơi; luôn đúng, đứng trên gói ký ức):'); hs.forEach((n,i)=>L.push('  '+(i+1)+'. '+n.t)); }
+   const hs=hsLines(mem); if (hs.length) { L.push('Hồ sơ Hứa Thất An (mục này gồm cả lời dặn ngoài vai và điều người chơi đã sửa, tức đính chính của người chơi; phải theo; luôn đúng, đứng trên gói ký ức, 【暗记】 cũ và canon; dòng có [tên] là điều về NPC đó; số # dùng cho 正#n):'); hs.forEach(x=>L.push(x)); }
    const sn=full ? null : (mem.snap||null), moi=(arr,cu)=>sn ? arr.filter(x=>!cu.includes(x)) : arr;
    if (sn) L.push('(Dưới đây chỉ gồm ghi chú mới hoặc đã đổi SAU gói ký ức; điều còn nguyên thì xem GM SECRET và 【GM笔记】 trong gói. Hai bên khác nhau thì theo sổ này.)');
    L.push('暗记汇总：');
@@ -841,9 +841,26 @@ ${parsed.dossier}
  const MINI_LINE=/^[ \t]*(?:\*\*)?\[☯[^\n]*\n?/gmu, GOIY_LINE=/^[ \t]*(?:\*\*)?💡[^\n]*\n?(?:[ \t]*(?:[-*•][ \t]*)?\*{0,2}[1-9][.)．][^\n]*\n?)*/gmu, LOOP_LINE=/^[ \t]*(?:\*\*)?🔁[^\n]*\n?(?:[ \t]*[-•][^\n]*\n?)*/gmu;
  let lastMemory='', oocFor=null;   // oocFor={idx,text,old,ids}: lệnh viết lại đang bám vào lượt GM số idx, tới khi người chơi gửi tin mới
  const turnNow=c=>{ for (let i=c.chat.length-1;i>=0;i--) { const m=c.chat[i]; if (!m || m.is_user || m.is_system) continue; const mm=[...String(m.mes||'').matchAll(/\[☯[^\n]*?(?:Turn|🔄)\s*(\d+)/gu)].pop(); if (mm) return Number(mm[1]); } return 0; };
- // ---- Đính chính của người chơi (dòng 正 do GM ghi ở lượt viết lại) ----
+ // ---- 1.52: Hồ sơ Hứa Thất An là danh sách DUY NHẤT ở nút Trí nhớ (chatMetadata.dp_hta, dp_hta_seq) ----
+ // Mỗi dòng {id, t, key, npc, turn, at, src}; key/npc rỗng = chung hoặc về Hứa Thất An; có key/npc = điều người chơi sửa về NPC đó.
+ // dp_notes (Lưu ý ngoài vai) và dp_chinh (Đính chính) chỉ còn đọc để dồn sang một lần.
  const chinhOf=()=>{ try { const x=getCtx().chatMetadata?.dp_chinh; return x && Array.isArray(x.list) ? x : {seq:0, list:[]}; } catch { return {seq:0, list:[]}; } };
- function saveChinh(x){ const c=getCtx(); if (!c.chatMetadata) return; c.chatMetadata.dp_chinh=x; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+ const notesOf=()=>{ try { const n=getCtx().chatMetadata?.dp_notes; return Array.isArray(n)?n:[]; } catch { return []; } };
+ function htaOf(){ const c=getCtx(), a=c?.chatMetadata?.dp_hta; return Array.isArray(a) ? a.filter(n=>n && n.t) : []; }
+ function saveHta(list, renumber){
+   const c=getCtx(); if (!c.chatMetadata) return list;
+   let seq=renumber ? 0 : Math.max(Number(c.chatMetadata.dp_hta_seq)||0, ...list.map(n=>Number(n.id)||0), 0);
+   list=list.map(n=>(n.id && !renumber) ? n : Object.assign({},n,{id:++seq}));
+   c.chatMetadata.dp_hta=list; c.chatMetadata.dp_hta_seq=seq; memCache.key='';
+   try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {}
+   return list;
+ }
+ const laTenHTA=n=>/Hứa Thất An|许七安|^(chung|通用|全局|无|người chơi)$/iu.test(String(n||'').trim());
+ function ganTen(name, mem){ if (!name || laTenHTA(name)) return {key:'', npc:''}; const key=npcKeyOf(name, mem); return {key, npc:key?'':String(name).trim()}; }
+ const cungTen=(a,b)=>(a.key||'')===(b.key||'') && (a.npc||'')===(b.npc||'');
+ const chinhName=(e, mem)=>e.key && mem.npc[e.key] ? label(mem.npc[e.key]) : (e.npc||'chung');
+ const hsLine=(e, mem)=>'#'+e.id+' '+((e.key||e.npc) ? '['+chinhName(e,mem)+'] ' : '')+e.t;
+ function hsLines(mem){ return htaOf().map(e=>'  '+hsLine(e,mem)); }
  const CHINH_LINE=/^[\s>*`•\-]*正\s*(?:[#＃]\s*(\d+))?\s*[:：]\s*(.+?)[\s*`]*$/u;
  const normTxt=t=>lowerNFC(String(t||'')).replace(/[^\p{L}\p{N}]+/gu,'');
  function npcKeyOf(name, mem){
@@ -865,26 +882,26 @@ ${parsed.dossier}
    }
    return out;
  }
- // Áp các dòng 正 của một lượt viết lại. prevIds: các dòng do chính lệnh OOC này thêm ở lần viết trước (gen lại thì thay chứ không cộng thêm).
+
+ // Áp các dòng 正 của một lượt viết lại vào Hồ sơ Hứa Thất An. prevIds: các dòng do chính lệnh OOC này thêm ở lần viết trước (gen lại thì thay chứ không cộng thêm).
  function applyChinh(lines, mem, turn, prevIds){
-   const x=chinhOf(); let list=x.list.slice(), seq=Number(x.seq)||0; const added=[], log=[];
+   let list=htaOf().slice(); const added=[], log=[];
    const fresh=lines.filter(l=>!l.del && !l.id);
    if (fresh.length && prevIds && prevIds.length) list=list.filter(e=>!prevIds.includes(e.id));
+   let seq=Math.max(Number(getCtx().chatMetadata?.dp_hta_seq)||0, ...list.map(e=>Number(e.id)||0), 0);
    for (const l of lines) {
      if (l.del) { const n=list.length; list=list.filter(e=>e.id!==l.id); if (list.length<n) log.push('bỏ #'+l.id); continue; }
-     const key=npcKeyOf(l.name, mem), npc=key?'':(/^(chung|通用|全局|无)$/iu.test(l.name)?'':l.name);
-     if (l.id) { const e=list.find(e=>e.id===l.id); if (e) { e.t=l.t; e.key=key; e.npc=npc; e.turn=turn; log.push('sửa #'+l.id+': '+l.t); added.push(e.id); continue; } }
+     const g=ganTen(l.name, mem), moi=Object.assign({t:l.t, turn, src:'ooc'}, g);
+     if (l.id) { const i=list.findIndex(e=>e.id===l.id); if (i>=0) { list[i]=Object.assign({},list[i],moi); log.push('sửa #'+l.id+': '+l.t); added.push(l.id); continue; } }
      const nt=normTxt(l.t);
-     if (list.some(e=>e.key===key && (e.npc||'')===npc && (normTxt(e.t)===nt || normTxt(e.t).includes(nt)))) continue;   // trùng hoặc nằm gọn trong dòng đã có
-     list=list.filter(e=>!(e.key===key && (e.npc||'')===npc && nt.includes(normTxt(e.t))));                              // dòng cũ nằm gọn trong dòng mới thì thay
-     const id=++seq; list.push({id, key, npc, t:l.t, turn}); added.push(id); log.push('#'+id+': '+l.t);
+     if (list.some(e=>cungTen(e,moi) && (normTxt(e.t)===nt || normTxt(e.t).includes(nt) || ganGiong(e.t,l.t)))) continue;   // trùng hoặc nằm gọn trong dòng đã có
+     list=list.filter(e=>!(cungTen(e,moi) && nt.includes(normTxt(e.t))));                                                // dòng cũ nằm gọn trong dòng mới thì thay
+     const id=++seq; list.push(Object.assign({id}, moi, {at:Date.now()})); added.push(id); log.push('#'+id+': '+l.t);
    }
-   saveChinh({seq, list}); memCache.key='';
+   saveHta(list);
    return {added, log};
  }
- const chinhName=(e, mem)=>e.key && mem.npc[e.key] ? label(mem.npc[e.key]) : (e.npc||'chung');
- function chinhLines(mem){ return chinhOf().list.map(e=>'  #'+e.id+' ['+chinhName(e,mem)+'] '+e.t+(e.turn?' (Turn '+e.turn+')':'')); }
- function migrateNotes(){ try { const ns=notesOf(); const keep=ns.filter(n=>n && n.turn!==undefined); if (keep.length!==ns.length) { saveNotes(keep); tell('info','Đã bỏ '+(ns.length-keep.length)+' lưu ý OOC kiểu cũ (lưu nguyên câu, thiếu ngữ cảnh).',{timeOut:8000}); } } catch {} }
+ function migrateNotes(){ try { const ns=notesOf(); const keep=ns.filter(n=>n && n.turn!==undefined); if (keep.length!==ns.length) { const c=getCtx(); c.chatMetadata.dp_notes=keep; } } catch {} }
  function onOocReceived(id){
    try {
      if (!oocFor) return; const c=getCtx(), i=oocFor.idx, m=c.chat[i];
@@ -893,16 +910,13 @@ ${parsed.dossier}
      const sig=normTxt(m.mes).slice(0,200)+'|'+String(m.mes||'').length; if (oocFor.sig===sig || (!oocFor.fresh && String(m.mes||'')===oocFor.oldRaw)) return; oocFor.sig=sig;
      dropOldSwipe(c, i);
      const lines=parseChinh(m.mes), mem=buildMemory(c.chat);
-     if (!lines.length) { tell('info','GM đã viết lại lượt trước. Không có đính chính nào được ghi (lời dặn chỉ dùng cho lượt này).',{timeOut:7000}); return; }
+     if (!lines.length) { tell('info','GM đã viết lại lượt trước. Không ghi thêm gì vào Hồ sơ Hứa Thất An (lời dặn chỉ dùng cho lượt này).',{timeOut:7000}); return; }
      const r=applyChinh(lines, mem, turnNow(c), oocFor.ids); oocFor.ids=r.added;
-     tell('success', r.log.length ? 'GM đã viết lại và ghi đính chính: '+r.log.join(' · ') : 'GM đã viết lại; đính chính trùng với dòng đã có nên không ghi thêm.', {timeOut:12000});
+     tell('success', r.log.length ? 'GM đã viết lại và ghi vào Hồ sơ Hứa Thất An: '+r.log.join(' · ') : 'GM đã viết lại; điều sửa trùng với dòng đã có nên không ghi thêm.', {timeOut:12000});
    } catch (e) { console.warn('[Đại Phụng đính chính]', e); }
  }
  try { if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, (id)=>setTimeout(()=>onOocReceived(Number.isFinite(Number(id))?Number(id):undefined),400));
        for (const ev of [tavern_events.MESSAGE_SENT, tavern_events.CHAT_CHANGED].filter(Boolean)) eventOn(ev, ()=>{ oocFor=null; }); } catch (e) { console.warn('[Đại Phụng đính chính]', e); }
- const notesOf=()=>{ try { const n=getCtx().chatMetadata?.dp_notes; return Array.isArray(n)?n:[]; } catch { return []; } };
- function saveNotes(list){ const c=getCtx(); if (!c.chatMetadata) return; c.chatMetadata.dp_notes=list; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
- // 1.38: gói kiểu cũ chép lời dặn của người chơi vào mục [5.]; chuyển một lần (mỗi chat) các dòng đó sang danh sách Lưu ý ngoài vai để sửa, xoá, rà được.
  function sec5Lines(text){
    const L=String(text||'').split('\n'); const a=L.findIndex(l=>/^\s*\[5\./u.test(l)); if (a<0) return [];
    const out=[];
@@ -910,7 +924,6 @@ ${parsed.dossier}
      const t=l.replace(/^[-–•*]\s*/u,'').trim(); if (t.length<8 || /^(không( có)?|không rõ|chưa có|无)[.。]?$/iu.test(t)) continue; out.push(t); }
    return out;
  }
- // 1.40: thêm các dòng lời dặn (khối LỜI DẶN của lần tóm tắt) vào Lưu ý ngoài vai, bỏ dòng trùng với lưu ý hoặc đính chính đã có.
  // 1.44: hai câu coi là trùng khi cùng các con số và trùng từ 80% số chữ (bỏ phần trong ngoặc như "(Turn 300)").
  const tuCua=t=>lowerNFC(String(t||'').replace(/[(（][^()（）]*[)）]/gu,' ')).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
  function ganGiong(a,b){
@@ -926,49 +939,52 @@ ${parsed.dossier}
    for (const e of list) { const i=out.findIndex(o=>same(o,e)); if (i<0) { out.push(e); continue; } n++; const x=String(out[i].t).replace(/\s*[(（](?:dặn ở )?Turn[^)）]*[)）]\s*$/iu,'').trim(), y=String(e.t).replace(/\s*[(（](?:dặn ở )?Turn[^)）]*[)）]\s*$/iu,'').trim(); if (y.length>x.length) out[i]=Object.assign({},out[i],{t:y}); }
    return { list:out, n };
  }
+
+ // Thêm các dòng vào Hồ sơ Hứa Thất An, bỏ dòng trùng hay gần giống dòng đã có. lines: chuỗi hoặc {name,t}.
+ function addHtaFrom(lines, src, mem){
+   const c=getCtx(); if (!c.chatMetadata || !Array.isArray(lines) || !lines.length) return 0;
+   mem=mem||buildMemory(c.chat);
+   const list=htaOf().slice(), turn=turnNow(c)||0; let n=0;
+   for (const x of lines) { const e=typeof x==='string' ? {name:'', t:x} : x, t=String(e.t||'').trim(), g=ganTen(e.name, mem);
+     if (!normTxt(t) || list.some(o=>cungTen(o,g) && (normTxt(o.t)===normTxt(t) || ganGiong(o.t,t)))) continue;
+     list.push(Object.assign({ t, turn, at:Date.now()+n, src:src||'tomtat' }, g)); n++; }
+   if (n) saveHta(list);
+   return n;
+ }
+ const addNotesFrom=addHtaFrom;
+ function gopHs(list){ return gopGanGiong(list,(o,e)=>cungTen(o,e) && ganGiong(o.t,e.t)); }
+ // Một lần mỗi chat: dồn Lưu ý ngoài vai và Đính chính vào Hồ sơ Hứa Thất An, gộp dòng trùng, đánh số lại từ 1.
  function gopTrung(force){
    try {
-     const c=getCtx(); if (!c.chatMetadata || (!force && c.chatMetadata.dp_gop_v===2)) return 0;
+     const c=getCtx(); if (!c.chatMetadata || (!force && c.chatMetadata.dp_gop_v===3)) return 0;
      migrateHta();
-     const g=gopCheo(notesOf(), chinhOf().list, htaOf());
-     c.chatMetadata.dp_gop_v=2;
-     if (g.n) { luuGop(g); tell('info','Đã gộp '+g.n+' dòng trùng ở nút Trí nhớ.',{timeOut:10000}); }
-     else { try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+     const ns=notesOf(), cl=chinhOf().list, hs=htaOf();
+     if (ns.length || cl.length) c.chatMetadata.dp_bak152={ notes:ns, chinh:c.chatMetadata.dp_chinh||null, hta:hs };
+     const all=[...ns.filter(n=>n.turn!==undefined).map(n=>({t:n.t, key:'', npc:'', turn:n.turn||0, at:n.at, src:n.src||'luuy'})), ...hs,
+       ...cl.map(e=>{ const hta=!e.key && (!e.npc || laTenHTA(e.npc)); return {t:e.t, key:hta?'':(e.key||''), npc:hta?'':(e.npc||''), turn:e.turn||0, src:'dinhchinh'}; })];
+     const g=gopHs(all);
+     c.chatMetadata.dp_gop_v=3; c.chatMetadata.dp_notes=[]; c.chatMetadata.dp_chinh={seq:0, list:[]};
+     saveHta(g.list.map(n=>Object.assign({},n,{id:0})), true);
+     if (ns.length || cl.length) tell('info','Đã dồn '+ns.length+' lưu ý ngoài vai và '+cl.length+' đính chính vào Hồ sơ Hứa Thất An'+(g.n?', gộp '+g.n+' dòng trùng':'')+'. Còn '+g.list.length+' dòng.',{timeOut:12000});
+     else if (g.n) tell('info','Đã gộp '+g.n+' dòng trùng ở Hồ sơ Hứa Thất An.',{timeOut:10000});
      return g.n;
    } catch (e) { console.warn('[Đại Phụng gộp trùng]', e); return 0; }
  }
- // Sau khi tóm tắt: thay hai danh sách bằng bản AI đã gộp (AI không xuất khối, hoặc xuất rỗng khi danh sách cũ đang có, thì giữ bản cũ).
+ // Sau khi tóm tắt: thay Hồ sơ Hứa Thất An bằng bản AI đã gộp (AI không xuất khối, hoặc xuất rỗng khi danh sách cũ đang có, thì giữ bản cũ).
  function thayDanhSach(parsed, extra, mem){
    const c=getCtx(); if (!c.chatMetadata) return '';
-   const turn=turnNow(c)||0, ra=[];
-   const cu=notesOf(); let ns=cu;
-   if (parsed.hasDan && (parsed.notes.length || !cu.length)) ns=parsed.notes.map((t,i)=>({t, at:Date.now()+i, turn, src:'tomtat'}));
-   for (const t of (extra||[])) if (!ns.some(n=>ganGiong(n.t,t))) ns=[...ns, {t, at:Date.now()+ns.length, turn, src:'goi'}];
-   const x=chinhOf(); let cl=x.list;
-   if (parsed.hasChinh && parsed.chinh.length) cl=parsed.chinh.map((e,i)=>{ const key=npcKeyOf(e.name, mem), npc=key?'':(/^(chung|通用|全局|无)$/iu.test(e.name)?'':e.name); return {id:i+1, key, npc, t:e.t, turn}; });
-   const hcu=htaOf(); let hs=hcu;
-   if (parsed.hasHta && (parsed.hta.length || !hcu.length)) hs=parsed.hta.map((t,i)=>({t, at:Date.now()+i, turn, src:'tomtat'}));
-   for (const t of (parsed.extraHta||[])) if (!hs.some(n=>ganGiong(n.t,t))) hs=[...hs, {t, at:Date.now()+hs.length, turn, src:'goi'}];
-   const g=gopCheo(ns, cl, hs), doiDC=cl!==x.list || g.cl.length!==x.list.length;
-   if (doiDC) g.cl=g.cl.map((e,i)=>Object.assign({},e,{id:i+1}));
-   const txt=a=>a.map(n=>n.t).join('\n');
-   if (txt(g.ns)!==txt(cu)) { saveNotes(g.ns); ra.push('Lưu ý ngoài vai: '+cu.length+' → '+g.ns.length+' dòng'); }
-   if (doiDC) { saveChinh({ seq:g.cl.length, list:g.cl }); memCache.key=''; ra.push('Đính chính: '+x.list.length+' → '+g.cl.length+' dòng'); }
-   if (txt(g.hs)!==txt(hcu)) { saveHta(g.hs); ra.push('Hồ sơ Hứa Thất An: '+hcu.length+' → '+g.hs.length+' dòng'); }
-   return ra.join('; ');
+   const turn=turnNow(c)||0, cu=htaOf();
+   const ai=[...(parsed.hta||[]), ...(parsed.notes||[]).map(t=>({name:'', t})), ...(parsed.chinh||[])];
+   let hs=cu, thay=false;
+   if (parsed.hasHta && (ai.length || !cu.length)) { hs=ai.map((e,i)=>Object.assign({t:e.t, turn, at:Date.now()+i, src:'tomtat'}, ganTen(e.name, mem))); thay=true; }
+   else if (ai.length) for (const e of ai) { const g=ganTen(e.name, mem); if (!hs.some(o=>cungTen(o,g) && ganGiong(o.t,e.t))) hs=[...hs, Object.assign({t:e.t, turn, at:Date.now()+hs.length, src:'tomtat'}, g)]; }
+   for (const t of [...(extra||[]), ...(parsed.extraHta||[])]) if (!hs.some(n=>!n.key && !n.npc && ganGiong(n.t,t))) hs=[...hs, {t, key:'', npc:'', turn, at:Date.now()+hs.length, src:'goi'}];
+   const g=gopHs(hs), txt=a=>a.map(n=>(n.key||n.npc||'')+'|'+n.t).join('\n');
+   if (txt(g.list)===txt(cu)) return '';
+   saveHta(thay ? g.list.map(n=>Object.assign({},n,{id:0})) : g.list, thay);
+   return 'Hồ sơ Hứa Thất An: '+cu.length+' → '+g.list.length+' dòng';
  }
- function addNotesFrom(lines, src){
-   const c=getCtx(); if (!c.chatMetadata || !Array.isArray(lines) || !lines.length) return 0;
-   const list=notesOf().slice(), have=new Set([...list.map(n=>normTxt(n.t)), ...chinhOf().list.map(e=>normTxt(e.t))]), turn=turnNow(c)||0;
-   let n=0;
-   for (const t of lines) { const k=normTxt(t); if (!k || have.has(k) || list.some(o=>ganGiong(o.t,t))) continue; list.push({t, at:Date.now()+n, turn, src:src||'tomtat'}); have.add(k); n++; }
-   if (n) saveNotes(list);
-   return n;
- }
- // 1.51: Hồ sơ Hứa Thất An là danh sách riêng ở sổ trí nhớ (chatMetadata.dp_hta), không còn nằm trong gói ký ức.
- function htaOf(){ const c=getCtx(), a=c?.chatMetadata?.dp_hta; return Array.isArray(a) ? a.filter(n=>n && n.t) : []; }
- function saveHta(list){ const c=getCtx(); if (!c.chatMetadata) return; c.chatMetadata.dp_hta=list; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
- function doiHta(i, cu, t){ const list=htaOf().slice(); if (!list[i] || list[i].t!==cu) return false; if (t===null) list.splice(i,1); else list[i]=Object.assign({},list[i],{t}); saveHta(list); return true; }
+ function doiHs(id, t){ const list=htaOf().slice(), i=list.findIndex(e=>e.id===id); if (i<0) return false; if (t===null) list.splice(i,1); else list[i]=Object.assign({},list[i],{t}); saveHta(list); return true; }
  const HTA_MOVED='(công cụ giữ ở sổ trí nhớ, mục Hồ sơ Hứa Thất An)';
  function cutNguoiChoi(text){
    const L=String(text||'').split('\n'), a=L.findIndex(l=>/^[\s>*`•\-]*\**NGƯỜI CHƠI\**\s*[:：]/u.test(l));
@@ -979,25 +995,7 @@ ${parsed.dossier}
    L.splice(a, b-a, label+': '+HTA_MOVED);
    return { text:L.join('\n'), items };
  }
- // Gộp trùng trong và giữa ba danh sách. Hồ sơ trùng lưu ý → giữ ở lưu ý; đính chính (không gắn NPC khác) trùng hồ sơ → giữ ở hồ sơ. Giữ câu dài hơn.
- const bỏTurn=t=>String(t||'').replace(/\s*[(（](?:dặn ở )?Turn[^)）]*[)）]\s*$/iu,'').trim();
- const laHTA=e=>!e.key && (!e.npc || /Hứa Thất An|许七安/iu.test(e.npc));
- function gopCheo(ns, cl, hs){
-   const r1=gopGanGiong(ns,(o,e)=>ganGiong(o.t,e.t)), r2=gopGanGiong(cl,(o,e)=>o.key===e.key && (o.npc||'')===(e.npc||'') && ganGiong(o.t,e.t)), r3=gopGanGiong(hs,(o,e)=>ganGiong(o.t,e.t));
-   ns=r1.list; cl=r2.list; hs=r3.list; let n=r1.n+r2.n+r3.n;
-   const dai=(a,b)=>{ const x=bỏTurn(a), y=bỏTurn(b); return y.length>x.length ? y : x; };
-   hs=hs.filter(h=>{ const i=ns.findIndex(o=>ganGiong(o.t,h.t)); if (i<0) return true; ns[i]=Object.assign({},ns[i],{t:dai(ns[i].t,h.t)}); n++; return false; });
-   cl=cl.filter(e=>{ if (!laHTA(e)) return true; const i=hs.findIndex(h=>ganGiong(h.t,e.t)); if (i<0) return true; hs[i]=Object.assign({},hs[i],{t:dai(hs[i].t,e.t)}); n++; return false; });
-   return { ns, cl, hs, n };
- }
- function luuGop(g, seq){ const x=chinhOf(); saveNotes(g.ns); saveHta(g.hs); if (g.cl.length!==x.list.length || g.cl.some((e,i)=>e!==x.list[i])) { saveChinh({ seq:seq ?? x.seq, list:g.cl }); memCache.key=''; } }
- function addHtaFrom(lines, src){
-   const c=getCtx(); if (!c.chatMetadata || !Array.isArray(lines) || !lines.length) return 0;
-   const list=htaOf().slice(), ns=notesOf(), turn=turnNow(c)||0; let n=0;
-   for (const t of lines) { if (!normTxt(t) || list.some(o=>ganGiong(o.t,t)) || ns.some(o=>ganGiong(o.t,t))) continue; list.push({ t, at:Date.now()+n, turn, src:src||'tomtat' }); n++; }
-   if (n) saveHta(list);
-   return n;
- }
+
  function migrateHta(){
    try {
      const c=getCtx(); if (!c.chatMetadata) return 0;
@@ -1005,13 +1003,13 @@ ${parsed.dossier}
      const items=cutNguoiChoi(c.chat[mem.packetIndex].mes).items; if (!items.length) return 0;
      const key=fnv(items.join('|')); if (c.chatMetadata.dp_hta_moved===key) return 0;
      c.chatMetadata.dp_hta_moved=key;
-     const n=addHtaFrom(items,'goi'); if (!n) { try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+     const n=addHtaFrom(items,'goi',mem); if (!n) { try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
      if (n) tell('info','Đã chuyển '+n+' dòng hồ sơ Hứa Thất An từ gói ký ức sang nút Trí nhớ.',{timeOut:10000});
      return n;
    } catch (e) { console.warn('[Đại Phụng chuyển hồ sơ người chơi]', e); return 0; }
  }
  // 1.42: dòng "Lưu ý ngoài vai và thói quen đã giao" của bảng trạng thái: script tự lấy các mục ra, không nhờ AI.
- const LUUY_MOVED='(công cụ giữ ở sổ trí nhớ, mục Lưu ý ngoài vai)';
+ const LUUY_MOVED='(công cụ giữ ở sổ trí nhớ, mục Hồ sơ Hứa Thất An)';
  function takeLabel(text, re){
    const L=String(text||'').split('\n'), a=L.findIndex(l=>re.test(l));
    if (a<0) return { text:String(text||''), items:[] };
@@ -1035,6 +1033,7 @@ ${parsed.dossier}
    return { text:L.join('\n').replace(/\n{3,}/g,'\n\n'), items };
  }
  function cutQuanHe(text){ const L=String(text||'').split('\n'), a=L.findIndex(l=>/^[\s>*`•\-]*Quan hệ\s*[:：]/iu.test(l)); if (a<0) return String(text||''); L.splice(a,1); return L.join('\n'); }
+
  function migrateLuuY(){
    try {
      const c=getCtx(); if (!c.chatMetadata) return 0;
@@ -1042,8 +1041,8 @@ ${parsed.dossier}
      const items=takeLuuY(c.chat[mem.packetIndex].mes).items; if (!items.length) return 0;
      const key=fnv(items.join('|')); if (c.chatMetadata.dp_luuy_moved===key) return 0;
      c.chatMetadata.dp_luuy_moved=key;
-     const n=addNotesFrom(items, 'goi'); if (!n) { try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
-     if (n) tell('info','Đã chuyển '+n+' mục ở dòng Lưu ý ngoài vai và thói quen đã giao của gói ký ức sang nút Trí nhớ.',{timeOut:10000});
+     const n=addHtaFrom(items, 'goi', mem); if (!n) { try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {} }
+     if (n) tell('info','Đã chuyển '+n+' mục ở dòng Lưu ý ngoài vai và thói quen đã giao của gói ký ức sang Hồ sơ Hứa Thất An.',{timeOut:10000});
      return n;
    } catch (e) { console.warn('[Đại Phụng chuyển lưu ý]', e); return 0; }
  }
@@ -1051,11 +1050,9 @@ ${parsed.dossier}
    try {
      const c=getCtx(); if (!c.chatMetadata || c.chatMetadata.dp_sec5_moved) return 0;
      const mem=buildMemory(c.chat); if (mem.packetIndex<0) return 0;
-     const lines=sec5Lines(c.chat[mem.packetIndex].mes), list=notesOf().slice(), have=[...list.map(n=>normTxt(n.t)), ...chinhOf().list.map(e=>normTxt(e.t))];
-     let n=0;
-     for (const t of lines) { const k=normTxt(t); if (!k || have.some(h=>h===k || h.includes(k) || k.includes(h))) continue; list.push({t, at:Date.now()+n, turn:0, src:'goi'}); have.push(k); n++; }
-     c.chatMetadata.dp_sec5_moved=true; saveNotes(list);
-     if (n) tell('info','Đã chuyển '+n+' dòng ở mục 5 của gói ký ức sang Lưu ý ngoài vai (xem, sửa, xoá ở nút Trí nhớ).',{timeOut:10000});
+     const n=addHtaFrom(sec5Lines(c.chat[mem.packetIndex].mes), 'goi', mem);
+     c.chatMetadata.dp_sec5_moved=true; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {}
+     if (n) tell('info','Đã chuyển '+n+' dòng ở mục 5 của gói ký ức sang Hồ sơ Hứa Thất An (xem, sửa, xoá ở nút Trí nhớ).',{timeOut:10000});
      return n;
    } catch (e) { console.warn('[Đại Phụng chuyển mục 5]', e); return 0; }
  }
@@ -1078,7 +1075,7 @@ ${parsed.dossier}
      if (oocFor && !full) { data.__dpTail=data.__dpTail||[]; data.__dpTail.push(oocFor.fresh
        ? '[LỆNH NGOÀI VAI của người chơi: '+oocFor.text+'\nLượt GM trả lời tin cuối của người chơi phải theo lời dặn này. Không nhắc tới lệnh này trong lời kể. Nếu lời dặn là đính chính sự thật thì ghi dòng 正 trong 【暗记】 như luật; chỉ là lời dặn về cách viết thì không ghi 正.]'
        : '[LỆNH NGOÀI VAI của người chơi: '+oocFor.text+'\nNgười chơi yêu cầu viết lại lượt GM trả lời tin cuối của người chơi. Bản cũ của lượt đó (chỉ để biết phải sửa gì; KHÔNG phải diễn biến đã xảy ra, không kể tiếp từ nó):\n«\n'+oocFor.old+'\n»\nViết lại lượt đó theo lời người chơi: hoàn tác hệ quả của bản cũ, giữ cùng số Turn, in đủ 【暗记】, 💡 Gợi ý và Mini-Status như luật. Không nhắc tới lệnh này trong lời kể. Nếu lời người chơi là đính chính sự thật thì ghi dòng 正 trong 【暗记】 như luật; chỉ là lời dặn về cách viết thì không ghi 正.]'); applyTail(data); }
-     const hasAny=Object.keys(mem.npc).length || Object.values(mem.chung).some(Boolean) || Object.keys(mem.xian).length || mem.su.length || notesOf().length || chinhOf().list.length;
+     const hasAny=Object.keys(mem.npc).length || Object.values(mem.chung).some(Boolean) || Object.keys(mem.xian).length || mem.su.length || htaOf().length;
      if (!hasAny) return;
      lastMemory=memoryText(mem, keys, full);
      let at=-1; for (let i=data.chat.length-1;i>=0;i--) if (data.chat[i]?.role==='user') { at=i; break; }
@@ -1087,12 +1084,10 @@ ${parsed.dossier}
      applyTail(data);
    } catch (err) { console.warn('[Đại Phụng trí nhớ]', err); }
  }
- // ==== 1.36: NÚT TRÍ NHỚ: SỬA, XOÁ, RÀ LẠI ĐÍNH CHÍNH VÀ LƯU Ý ====
+ // ==== 1.36: NÚT TRÍ NHỚ: SỬA, XOÁ, RÀ LẠI HỒ SƠ HỨA THẤT AN ====
  let khungNho=null, raState=[];
  function dongKhungNho(){ if (khungNho) { khungNho.remove(); khungNho=null; } }
  async function hoiSua(title, cur){ const c=getCtx(); try { const v=await c.callGenericPopup('<b>'+esc(title)+'</b>', c.POPUP_TYPE.INPUT ?? 3, cur, {okButton:'Lưu',cancelButton:'Hủy',rows:4}); return (v===false||v===null||v===undefined)?null:String(v).trim(); } catch { return null; } }
- function doiChinh(id, t){ const x=chinhOf(), list=x.list.slice(), i=list.findIndex(e=>e.id===id); if (i<0) return false; if (t===null) list.splice(i,1); else list[i]=Object.assign({},list[i],{t}); saveChinh({seq:x.seq, list}); memCache.key=''; return true; }
- function doiLuuY(i, cu, t){ const list=notesOf().slice(); if (!list[i] || list[i].t!==cu) return false; if (t===null) list.splice(i,1); else list[i]=Object.assign({},list[i],{t}); saveNotes(list); return true; }
  function parseRa(text){
    const out=[];
    for (const raw of String(text||'').normalize('NFC').split(NL1)) {
@@ -1104,11 +1099,11 @@ ${parsed.dossier}
    return out;
  }
  async function raLai(){
-   const c=getCtx(), mem=buildMemory(c.chat), dc=chinhOf().list, ns=notesOf(), hs=htaOf();
-   if (!dc.length && !ns.length && !hs.length) { tell('info','Chưa có đính chính, lưu ý hay hồ sơ nào để rà.'); return null; }
+   const c=getCtx(), mem=buildMemory(c.chat), hs=htaOf();
+   if (!hs.length) { tell('info','Hồ sơ Hứa Thất An chưa có dòng nào để rà.'); return null; }
    if (busy) { tell('info','Đang bận việc khác, chờ xong rồi rà.'); return null; }
    const L=['[LỆNH HỆ THỐNG: RÀ LỜI DẶN]',
-     'Dưới đây là các đính chính (mã D), lưu ý ngoài vai (mã L) và hồ sơ Hứa Thất An (mã H) đang lưu. Đối chiếu từng dòng với tình trạng hiện tại của ván: tu vi, ngày, quan hệ, việc đã xảy ra.',
+     'Dưới đây là các dòng của Hồ sơ Hứa Thất An đang lưu (mã H; gồm cả lời dặn ngoài vai và điều người chơi đã sửa; dòng có [tên] là điều về NPC đó). Đối chiếu từng dòng với tình trạng hiện tại của ván: tu vi, ngày, quan hệ, việc đã xảy ra.',
      'Chỉ nêu dòng đã lỗi thời, đã sai so với hiện tại, hoặc trùng ý với dòng khác. Dòng còn đúng thì bỏ qua.',
      'Trả lời đúng một code block, mỗi dòng một mục, viết tiếng Việt, theo một trong hai dạng:',
      '<mã>｜xoá｜<lý do ngắn>',
@@ -1116,16 +1111,12 @@ ${parsed.dossier}
      'Không có dòng nào thì ghi: không',
      'Lý do và câu mới chỉ dùng điều Hứa Thất An đã biết.',
      'Danh sách:'];
-   dc.forEach(e=>L.push('D'+e.id+' ['+chinhName(e,mem)+']'+(e.turn?' (Turn '+e.turn+')':'')+': '+e.t));
-   ns.forEach((n,i)=>L.push('L'+(i+1)+(n.turn?' (Turn '+n.turn+')':'')+': '+n.t));
-   hs.forEach((n,i)=>L.push('H'+(i+1)+': '+n.t));
+   hs.forEach(e=>L.push('H'+e.id+': '+((e.key||e.npc)?'['+chinhName(e,mem)+'] ':'')+e.t));
    busy=true;
    try {
      const rs=parseRa(await askGM(c, L.join(NL1))); raState=[];
      for (const r of rs) {
-       if (r.loai==='D') { if (dc.some(e=>e.id===r.so) && !raState.some(x=>x.loai==='D' && x.id===r.so)) raState.push({loai:'D', id:r.so, del:r.del, why:r.why, moi:r.moi}); }
-       else if (r.loai==='H') { const n=hs[r.so-1]; if (n && !raState.some(x=>x.loai==='H' && x.cu===n.t)) raState.push({loai:'H', cu:n.t, del:r.del, why:r.why, moi:r.moi}); }
-       else { const n=ns[r.so-1]; if (n && !raState.some(x=>x.loai==='L' && x.cu===n.t)) raState.push({loai:'L', cu:n.t, del:r.del, why:r.why, moi:r.moi}); }
+       const e=hs.find(x=>x.id===r.so); if (e && !raState.some(x=>x.id===e.id)) raState.push({loai:'H', id:e.id, cu:e.t, del:r.del, why:r.why, moi:r.moi});
      }
      return raState;
    } catch (e) { tell('error','Rà lại không thành công: '+((e&&e.message)||e),{timeOut:10000}); return null; }
@@ -1166,29 +1157,14 @@ ${parsed.dossier}
      }
      box.appendChild(w);
    };
-   const dc=chinhOf().list, ns=notesOf();
-   head('Đính chính của người chơi ('+dc.length+')');
-   if (!dc.length) box.appendChild(el('div','Chưa có.','opacity:.7;'));
-   dc.forEach(e=>{ const ra=raState.find(x=>x.loai==='D' && x.id===e.id);
-     dong('#'+e.id+' ['+chinhName(e,mem)+'] '+e.t+(e.turn?' (Turn '+e.turn+')':''),
-       async ()=>{ const v=await hoiSua('Sửa đính chính #'+e.id, e.t); if (v) { doiChinh(e.id, v); bo(ra); moKhungNho(); } },
-       ()=>{ doiChinh(e.id, null); bo(ra); moKhungNho(); },
-       ra, r=>{ doiChinh(e.id, r.del?null:r.moi); bo(r); moKhungNho(); }); });
-   head('Lưu ý ngoài vai ('+ns.length+')');
-   if (!ns.length) box.appendChild(el('div','Chưa có.','opacity:.7;'));
-   ns.forEach((n,i)=>{ const ra=raState.find(x=>x.loai==='L' && x.cu===n.t);
-     dong((i+1)+'. '+n.t+(n.turn?' (dặn ở Turn '+n.turn+')':''),
-       async ()=>{ const v=await hoiSua('Sửa lưu ý '+(i+1), n.t); if (v) { doiLuuY(i, n.t, v); bo(ra); moKhungNho(); } },
-       ()=>{ doiLuuY(i, n.t, null); bo(ra); moKhungNho(); },
-       ra, r=>{ doiLuuY(i, n.t, r.del?null:r.moi); bo(r); moKhungNho(); }); });
    const hs=htaOf();
    head('Hồ sơ Hứa Thất An ('+hs.length+')');
    if (!hs.length) box.appendChild(el('div','Chưa có.','opacity:.7;'));
-   hs.forEach((n,i)=>{ const ra=raState.find(x=>x.loai==='H' && x.cu===n.t);
-     dong((i+1)+'. '+n.t,
-       async ()=>{ const v=await hoiSua('Sửa hồ sơ Hứa Thất An, dòng '+(i+1), n.t); if (v) { doiHta(i, n.t, v); bo(ra); moKhungNho(); } },
-       ()=>{ doiHta(i, n.t, null); bo(ra); moKhungNho(); },
-       ra, r=>{ doiHta(i, n.t, r.del?null:r.moi); bo(r); moKhungNho(); }); });
+   hs.forEach(e=>{ const ra=raState.find(x=>x.id===e.id);
+     dong(hsLine(e,mem),
+       async ()=>{ const v=await hoiSua('Sửa dòng #'+e.id, e.t); if (v) { doiHs(e.id, v); bo(ra); moKhungNho(); } },
+       ()=>{ doiHs(e.id, null); bo(ra); moKhungNho(); },
+       ra, r=>{ doiHs(e.id, r.del?null:r.moi); bo(r); moKhungNho(); }); });
    head('Ghi chú GM gửi kèm lượt tới');
    box.appendChild(el('div', Object.keys(mem.npc).length+' NPC trong sổ, '+keys.size+' người đang có mặt hoặc vừa được nhắc.','opacity:.8;'));
    const txt=memoryText(mem, keys, false), cut=txt.indexOf('暗记汇总');
@@ -1482,18 +1458,17 @@ ${parsed.dossier}
      else if (typeof triggerSlash==='function') await triggerSlash('/delswipe '+(k+1));
    } catch (e) { console.warn('[Đại Phụng xoá bản cũ]', e); }
  }
- function addNote(t){ const list=notesOf().slice(); list.push({t, at:Date.now(), turn:turnNow(getCtx())}); saveNotes(list); }
+ function addNote(t){ const list=htaOf().slice(); list.push({t, key:'', npc:'', at:Date.now(), turn:turnNow(getCtx()), src:'ooc'}); saveHta(list); }
  function removeNotes(text){
    const m=String(text).match(/^\s*(?:xo[aá]|xoá|xóa|bỏ)\s+(đc|dc|đính\s*chính)?\s*([\d,\s#]+)$/iu); if (!m) return false;
    const idx=new Set(m[2].split(/[,\s#]+/).filter(Boolean).map(Number));
-   if (m[1]) { const x=chinhOf(), list=x.list.filter(e=>!idx.has(e.id)); saveChinh({seq:x.seq, list}); memCache.key=''; tell('success','Đã bỏ đính chính số '+[...idx].join(', ')+'. Còn '+list.length+' dòng.'); return true; }
-   const list=notesOf().filter((_,i)=>!idx.has(i+1)); saveNotes(list);
-   tell('success','Đã xoá lưu ý số '+[...idx].join(', ')+'. Còn '+list.length+' lưu ý.'); return true;
+   const list=htaOf().filter(e=>!idx.has(e.id)); saveHta(list);
+   tell('success','Đã xoá dòng số '+[...idx].join(', ')+' ở Hồ sơ Hứa Thất An. Còn '+list.length+' dòng.'); return true;
  }
  async function oocFlow(preset, mode) {
-   const c=getCtx(), ns=notesOf(), nc=chinhOf().list.length;
+   const c=getCtx(), nh=htaOf().length;
    let text=preset;
-   if (text==null) text=await ask('Lưu ý ngoài vai (OOC)', 'Viết điều muốn GM sửa hoặc ghi nhớ.'+((ns.length||nc)?'<br>Đang có '+nc+' đính chính và '+ns.length+' lưu ý (xem ở nút Trí nhớ). Gõ "xoá đc 3" để bỏ đính chính số 3, "xoá 2" để bỏ lưu ý số 2.':''), 'Tiếp');
+   if (text==null) text=await ask('Lưu ý ngoài vai (OOC)', 'Viết điều muốn GM sửa hoặc ghi nhớ.'+(nh?'<br>Hồ sơ Hứa Thất An đang có '+nh+' dòng (xem ở nút Trí nhớ). Gõ "xoá 3" để bỏ dòng số 3.':''), 'Tiếp');
    if (!text) return;
    const pre=String(text).match(/^\s*[!\/](ooc|note)\b\s*([\s\S]*)$/iu);
    if (pre) { text=pre[2].trim(); if (!mode && pre[1].toLowerCase()==='note') mode='nho'; if (!text) return; }
@@ -1506,7 +1481,7 @@ ${parsed.dossier}
      mode=(r===true||r===1)?'sua':'nho';
    }
    if (mode==='sua') { if (rewriteLast(text)) tell('info','Đang cho GM viết lại lượt trước…'); }
-   else { addNote(text); tell('success','Đã ghi nhớ lời dặn; áp dụng từ lượt tới.'); }
+   else { addNote(text); tell('success','Đã ghi vào Hồ sơ Hứa Thất An; áp dụng từ lượt tới.'); }
  }
  // Gõ tay !ooc / !note: chặn trước khi app gửi.
  let passNext=false;
@@ -1799,7 +1774,7 @@ ${parsed.dossier}
    const head=(t)=>add(t,'margin-top:8px;font-weight:600;opacity:.8;');
    add(r ? label(r) : hit.name, 'font-weight:700;font-size:15px;');
    const sw=sentencesWith(c, r ? (r.vi||hit.name) : hit.name);
-   const dc=chinhOf().list.filter(e=>hit.key ? e.key===hit.key : (e.npc && lowerNFC(e.npc)===lowerNFC(hit.name)));
+   const dc=htaOf().filter(e=>hit.key ? e.key===hit.key : (e.npc && lowerNFC(e.npc)===lowerNFC(hit.name)));
    if (dc.length) { head('Đính chính của người chơi'); dc.forEach(e=>add('#'+e.id+' '+e.t)); }
    if (r) {
      if (r.tc) { head('Vị trí (在场)'); add(r.tc); }
@@ -1864,5 +1839,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,cutNguoiChoi,gopCheo,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
