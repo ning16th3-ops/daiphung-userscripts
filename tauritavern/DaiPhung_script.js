@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.45, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.46, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.46: tự đổi model với MỌI lỗi khi gen (bắt ở phản hồi mạng, trong luồng trả về, lượt rỗng, tin [API Error], thông báo lỗi của app); lỗi lạ đổi tạm, cùng model lỗi lạ hai lượt liền thì coi như hết lượt hôm nay; không kết nối được GGGateway thì chỉ báo; 60 giây chưa có phản ứng đầu tiên thì dừng, đổi model, gửi lại; bảng Model ghi lỗi gần nhất.
 // 1.45: sổ trí nhớ gửi mỗi lượt chỉ gồm ghi chú mới hoặc đã đổi sau gói ký ức (không chép lại thứ còn nguyên trong gói; tuyến đóng sau gói ghi 已结); gói mới bỏ mục [5.] và dòng Quan hệ (script cắt nếu AI vẫn viết, dòng mục 5 chưa có thì sang Lưu ý ngoài vai).
 // 1.44: mỗi lần tóm tắt AI xuất lại hai danh sách đã gộp (LỜI DẶN, ĐÍNH CHÍNH), script THAY danh sách cũ; script tự gộp dòng gần giống nhau (cùng con số, trùng từ 80% số chữ) trong hai danh sách, một lần khi mở app và mỗi khi thêm dòng.
 // 1.43: mẫu tóm tắt viết lại để mỗi dữ kiện chỉ có một chỗ (lời hứa, nợ, ai biết gì ở hồ sơ NPC; ngày, nhiệm vụ ở bảng trạng thái; điểm dừng ở mục 4; lời dặn và thói quen ở khối LỜI DẶN rồi sang nút Trí nhớ); script tự chuyển cả dòng Thói quen đã giao ở bất kỳ mục nào.
@@ -67,7 +68,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.45';
+ const SCRIPT_VER='1.46';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  async function fetchGh(name, ms) {
@@ -147,7 +148,7 @@
  // Báo lỗi và cảnh báo của cả app: không tự mất, chạm mới tắt.
  function stickyToasts(){
    try { const T=HOST.toastr; if (!T || T.__dpSticky===true || typeof T.error!=='function') return;
-     for (const k of ['error','warning']) { const orig=T[k].bind(T); T[k]=(msg,title,opt)=>{ const el=orig(msg,title,Object.assign({},opt||{},STICKY)); setTimeout(()=>stickyTrim(el),30); return el; }; }
+     for (const k of ['error','warning']) { const orig=T[k].bind(T); T[k]=(msg,title,opt)=>{ const el=orig(msg,title,Object.assign({},opt||{},STICKY)); setTimeout(()=>stickyTrim(el),30); if (k==='error' && title!=='Đại Phụng') setTimeout(()=>{ try { HOST.__dpGenError?.(0, String(title||'')+': '+String(msg||''), 'thông báo'); } catch {} },0); return el; }; }
      T.__dpSticky=true;
    } catch (e) { console.warn('[Đại Phụng thông báo]', e); }
  }
@@ -1141,23 +1142,24 @@ ${parsed.dossier}
    try { const doc=HOST.document, ta=doc.querySelector('#send_textarea'); if (ta && !ta.value) doc.querySelector('#send_but')?.click(); } catch {}
  }
  function onQuota(detail, kind, noRetry) {
-   if (!autoOn()) return;   // 1.25: đã tắt tự đổi model
-   const c=getCtx(); if (!isGoogle(c)) return;
+   if (!autoOn()) return null;   // 1.25: đã tắt tự đổi model
+   const c=getCtx(); if (!isGoogle(c)) return null;
    const m=curModel(c), het=readJSON('dp_model_het',{}), day=dayKey(), tam=kind==='busy';
    if (!tam) { het[m]=day; writeJSON('dp_model_het',het); }
    const o=order(), from=o.indexOf(m);
    const next=[...o.slice(from+1), ...o.slice(0, Math.max(0,from))].find(x=>x!==m && het[x]!==day);
-   if (!next) { tell('error', tam ? 'Model đang quá tải và không còn model nào khác trong danh sách; thử gửi lại sau ít phút.' : 'Mọi model trong danh sách đã hết lượt hôm nay (lượt hồi khoảng 14–15 giờ chiều giờ Việt Nam).',{timeOut:15000}); return; }
+   if (!next) { tell('error', tam ? 'Model đang quá tải và không còn model nào khác trong danh sách; thử gửi lại sau ít phút.' : 'Mọi model trong danh sách đã hết lượt hôm nay (lượt hồi khoảng 14–15 giờ chiều giờ Việt Nam).',{timeOut:15000}); return null; }
    if (tam) { const back=readJSON('dp_model_tam',null); if (!back) writeJSON('dp_model_tam',m); }
    setModel(next);
    const now=Date.now(); retries=retries.filter(t=>now-t<120000); 
    tell('warning',m+(tam?' đang quá tải (503). Lượt này dùng tạm ':' hết lượt hôm nay. Đã chuyển sang ')+next+((busy||noRetry)?'.':', đang gửi lại…'),{timeOut:8000});
    if (!noRetry && !busy && retries.length<order().length) { retries.push(now); keepTamOnce=true; setTimeout(regenerate,1500); }
    setTimeout(updateCounter,800);
+   return next;
  }
  HOST.__dpOnQuota=onQuota;
  // Phân loại lỗi: hết lượt (đánh dấu cả ngày) hay quá tải tạm thời (chỉ đổi cho lượt đó).
- function errKind(status, t){ t=String(t||''); if (status===429 || /RESOURCE_EXHAUSTED|quota|rate.?limit|status 429|\b429\b/i.test(t)) return 'quota'; if (status===503 || /status 503|\b503\b|UNAVAILABLE|overloaded|high demand/i.test(t)) return 'busy'; return ''; }
+ function errKind(status, t){ t=String(t||''); if (status===429 || /RESOURCE_EXHAUSTED|quota|rate.?limit|too many requests|exceeded your|limit (?:reached|exceeded)|daily limit|free tier|status 429|\b429\b|额度|配额|用尽|上限|次数已/i.test(t)) return 'quota'; if (status===503 || status===502 || status===504 || /status 50[234]|\b50[234]\b|UNAVAILABLE|overloaded|high demand|try again later|temporarily|DEADLINE_EXCEEDED|timed? ?out|繁忙|过载/i.test(t)) return 'busy'; return ''; }
  // Có bản app ghi lỗi API thành một tin của GM ("[API Error] …") thay vì báo lỗi: xoá tin đó rồi xử lý như trên.
  let lastErrAt=-1;
  async function onApiErrorMessage(){
@@ -1165,16 +1167,16 @@ ${parsed.dossier}
      if (!autoOn()) return;   // 1.25
      const c=getCtx(), i=c.chat.length-1, m=c.chat[i];
      if (!m || m.is_user || i===lastErrAt) return;
-     const t=String(m.mes||''); if (!/^\s*\[API Error\]/i.test(t)) return;
-     const k=errKind(0,t); if (!k) return;
+     const t=String(m.mes||''); if (!isErrText(t)) return;
      lastErrAt=i;
      // Lỗi rơi vào một bản vuốt (gen lại, viết lại theo OOC) của lượt đã có bản khác: KHÔNG xoá cả lượt, chỉ đổi model và báo.
-     if (Array.isArray(m.swipes) && m.swipes.length>1) { onQuota(t,k,true); tell('warning','Lần viết lại này gặp lỗi API nên chưa có bản mới. Bản trước vẫn còn (vuốt ‹). Bấm › để thử lại.',{timeOut:12000}); return; }
+     if (Array.isArray(m.swipes) && m.swipes.length>1) { if (!gen.handled) { gen.handled=true; const k=errKind(0,t)||'busy'; const nx=onQuota(t,k,true); ghiLoi({ model:'', text:t.slice(0,600), via:'tin', kind:k, act: nx ? 'đổi sang '+nx+', bản vuốt lỗi để nguyên' : 'không đổi' }); } tell('warning','Lần viết lại này gặp lỗi API nên chưa có bản mới. Bản trước vẫn còn (vuốt ‹). Bấm › để thử lại.',{timeOut:12000}); return; }
      let gone=false;
      try { if (typeof c.deleteLastMessage==='function') { await c.deleteLastMessage(); gone=true; } } catch {}
      if (!gone) try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/del 1',{showOutput:false}); gone=true; } } catch {}
+     lastErrAt=-1;
      if (!gone) return;
-     lastErrAt=-1; onQuota(t,k);
+     await genError(0, t, 'tin');
    } catch (e) { console.warn('[Đại Phụng lỗi API]', e); }
  }
  // Sau một lượt dùng tạm vì quá tải: lượt người chơi gửi kế tiếp quay về model cũ (nếu nó chưa bị đánh dấu hết lượt).
@@ -1193,16 +1195,111 @@ ${parsed.dossier}
  }
  function restoreTam(){ if (!autoOn()) return; const back=readJSON('dp_model_tam',null); if (!back) return; writeJSON('dp_model_tam',null); const het=readJSON('dp_model_het',{}); if (het[back]===dayKey()) return; const c=getCtx(); if (curModel(c)!==back) { setModel(back); tell('info','Quay lại '+back+'.'); } }
  try { if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, ()=>setTimeout(onApiErrorMessage,200)); if (tavern_events.GENERATION_STARTED) eventOn(tavern_events.GENERATION_STARTED, (type, _opts, dryRun)=>{ if (dryRun || type==='quiet') return; if (keepTamOnce) { keepTamOnce=false; return; } pickTop(); }); else if (tavern_events.MESSAGE_SENT) eventOn(tavern_events.MESSAGE_SENT, restoreTam); } catch (e) { console.warn('[Đại Phụng lỗi API]', e); }
+ // ==== 1.46: BẮT MỌI LỖI KHI GEN, CHỜ 60 GIÂY CHƯA CÓ PHẢN ỨNG THÌ ĐỔI MODEL ====
+ // gen: lượt gen thật đang chạy (không tính chạy thử, quiet, impersonate).
+ let gen={ id:0, type:'normal', t0:0, startLen:0, seen:false, alive:false, done:true, endAt:0, handled:false };
+ // Bản app không có sự kiện bắt đầu gen: coi mỗi lệnh gen đi qua mạng là một lượt mới (như cách cũ).
+ const GS_OK=!!tavern_events.GENERATION_STARTED;
+ const CONN_ERR=/could not connect|ECONNREFUSED|Failed to fetch|NetworkError|connection refused|target service|ERR_CONNECTION|ENOTFOUND|socket hang up|Load failed/i;
+ const streamOn=c=>c.chatCompletionSettings?.stream_openai===true;
+ const wdMs=()=>Number(HOST.__dpWdMs)||60000;
+ function ghiLoi(o){ writeJSON('dp_model_loi_cuoi', Object.assign({ at:Date.now() }, o)); }
+ const isErrText=t=>/^\s*\[API Error\]/i.test(String(t||''));
+ // Lượt hỏng có để lại tin GM rỗng thì xoá; tin đã có chữ thì không gửi lại tự động (tránh hai tin GM liền nhau).
+ async function prepRetry(){
+   const c=getCtx();
+   if (gen.type!=='normal' && gen.type!=='regenerate') return false;
+   const i=c.chat.length-1, m=c.chat[i];
+   if (!m || m.is_user || i<gen.startLen) return true;
+   const t=String(m.mes||'').trim();
+   if (t && t!=='...' && !isErrText(t)) return false;
+   try { if (typeof c.deleteLastMessage==='function') { await c.deleteLastMessage(); return true; } } catch {}
+   try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/del 1',{showOutput:false}); return true; } } catch {}
+   return false;
+ }
+ // Mọi lỗi khi gen đi qua đây. via: mạng, luồng, rỗng, thông báo, tin, chờ. forceKind: 'busy' cho trường hợp chờ quá lâu.
+ async function genError(status, text, via, forceKind){
+   try {
+     text=String(text||'').replace(/\s+/g,' ').trim().slice(0,600);
+     const c=getCtx(), m=curModel(c), tracked=!gen.done || Date.now()-gen.endAt<8000, active=tracked || via==='tin';
+     if (!active && via!=='mạng') return null;
+     if (tracked) { if (gen.handled) return null; gen.handled=true; }
+     if (!autoOn()) { ghiLoi({ model:m, text, via, act:'không đổi: đang tắt tự đổi model' }); return null; }
+     if (!isGoogle(c)) { ghiLoi({ model:m, text, via, act:'không đổi: nguồn kết nối là '+(srcOf(c)||'không rõ')+', không phải Google hay Custom' }); return null; }
+     if (CONN_ERR.test(text)) { ghiLoi({ model:m, text, via, act:'không đổi: không kết nối được GGGateway, đổi model không giúp được' }); tell('error','Không kết nối được GGGateway. Mở GGGateway xem còn chạy không rồi gửi lại.',{timeOut:15000}); return null; }
+     let k=forceKind || errKind(status, text), la='';
+     if (!k) { const st=readJSON('dp_model_loila',{}), n=(st.model===m ? Number(st.n)||0 : 0)+1; writeJSON('dp_model_loila',{ model:m, n }); k = n>=2 ? 'quota' : 'busy'; la = n>=2 ? ' (lỗi lạ hai lượt liền)' : ' (lỗi lạ)'; }
+     const noRetry = !active || !(await prepRetry());
+     const next=onQuota(text, k, noRetry);
+     ghiLoi({ model:m, text, via, kind:k, act: next ? (k==='quota' ? 'đánh dấu hết lượt hôm nay'+la+', chuyển sang '+next : 'đổi tạm sang '+next+la) + (noRetry ? ', không tự gửi lại' : ', gửi lại') : 'không còn model nào để đổi' });
+     if (next && noRetry && active) tell('warning','Lượt này dừng vì lỗi. Đã đổi sang '+next+'; bấm gửi lại hoặc vuốt để viết lại.',{timeOut:12000});
+     return next;
+   } catch (e) { console.warn('[Đại Phụng lỗi gen]', e); return null; }
+ }
+ // Đọc bản sao của luồng trả về: lỗi nằm bên trong luồng, hay luồng không có gì.
+ async function scanStream(res){
+   try {
+     const rd=res.body.getReader(), TD=HOST.TextDecoder||TextDecoder, dec=new TD(); let buf='', any=false, evErr=false;
+     for (;;) {
+       const { value, done }=await rd.read(); if (done) break;
+       buf+=dec.decode(value,{ stream:true });
+       let i; while ((i=buf.indexOf(NL1))>=0) {
+         const line=buf.slice(0,i).trim(); buf=buf.slice(i+1);
+         if (/^event:\s*error/i.test(line)) { evErr=true; continue; }
+         if (!line.startsWith('data:')) continue;
+         const p=line.slice(5).trim(); if (!p || p==='[DONE]') continue;
+         let o=null; try { o=JSON.parse(p); } catch {}
+         if (evErr || (o && o.error)) { const er=o && o.error ? o.error : p; await genError(Number(er.code||er.status)||0, typeof er==='string' ? er : JSON.stringify(er), 'luồng'); try { rd.cancel(); } catch {} return; }
+         any=true; gen.alive=true;
+       }
+     }
+     if (!any && !gen.done) await genError(0,'Luồng trả về rỗng','rỗng');
+   } catch (e) { console.warn('[Đại Phụng đọc luồng]', e); }
+ }
+ function wdFire(id){
+   try {
+     if (gen.id!==id || gen.done || gen.alive || !gen.seen || gen.handled) return;
+     const c=getCtx(), giay=Math.round(wdMs()/1000);
+     try { if (typeof c.stopGeneration==='function') c.stopGeneration(); else if (typeof HOST.stopAllGeneration==='function') HOST.stopAllGeneration(); else HOST.document.querySelector('#mes_stop')?.click(); } catch {}
+     setTimeout(()=>{ genError(0,'Không có phản ứng đầu tiên sau '+giay+' giây','chờ','busy'); },1500);
+   } catch (e) { console.warn('[Đại Phụng chờ phản hồi]', e); }
+ }
+ function onGenStart(type, _opts, dryRun){
+   if (dryRun || type==='quiet' || type==='impersonate') return;
+   const c=getCtx();
+   gen={ id:gen.id+1, type:type||'normal', t0:Date.now(), startLen:c.chat.length, seen:false, alive:false, done:false, endAt:0, handled:false };
+   if (autoOn() && isGoogle(c) && streamOn(c) && (gen.type==='normal' || gen.type==='regenerate')) { const id=gen.id; setTimeout(()=>wdFire(id), wdMs()); }
+ }
+ function onGenEnd(){ if (!gen.done) { gen.done=true; gen.endAt=Date.now(); } }
+ function onGenReceived(){
+   try {
+     const c=getCtx(), m=c.chat.at(-1); onGenEnd();
+     if (!m || m.is_user) return;
+     const t=String(m.mes||'').trim();
+     if (!t || t==='...') { if (!gen.handled && Date.now()-gen.endAt<8000) genError(0,'Lượt trả về rỗng','rỗng'); return; }
+     if (isErrText(t)) return;
+     const st=readJSON('dp_model_loila',{}); if (st.model && st.model===curModel(c)) writeJSON('dp_model_loila',{});
+   } catch (e) { console.warn('[Đại Phụng nhận lượt]', e); }
+ }
+ try {
+   if (tavern_events.GENERATION_STARTED) eventOn(tavern_events.GENERATION_STARTED, onGenStart);
+   if (tavern_events.STREAM_TOKEN_RECEIVED) eventOn(tavern_events.STREAM_TOKEN_RECEIVED, ()=>{ gen.alive=true; });
+   for (const ev of [tavern_events.GENERATION_ENDED, tavern_events.GENERATION_STOPPED].filter(Boolean)) eventOn(ev, onGenEnd);
+   if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, ()=>setTimeout(onGenReceived,100));
+ } catch (e) { console.warn('[Đại Phụng theo dõi gen]', e); }
+ HOST.__dpGenError=genError;
  try {
    if (!HOST.__dpFetchWrapped && typeof HOST.fetch==='function') {
      const orig=HOST.fetch.bind(HOST);
      HOST.fetch=async function(input, init) {
+       let isGen=false;
+       try { isGen=/\/api\/backends\/chat-completions\/generate/.test(String(input?.url||input||'')); if (isGen && !GS_OK) gen={ id:gen.id+1, type:'normal', t0:Date.now(), startLen:getCtx().chat.length, seen:true, alive:false, done:false, endAt:0, handled:false }; else if (isGen && !gen.done) gen.seen=true; } catch {}
        const res=await orig(input, init);
        try {
-         const url=String(input?.url||input||'');
-         if (/\/api\/backends\/chat-completions\/generate/.test(url) && !res.ok) {
-           const t=await res.clone().text();
-           const k=errKind(res.status, t); if (k) HOST.__dpOnQuota?.(t, k);
+         if (isGen) {
+           if (!res.ok) { const t=await res.clone().text(); HOST.__dpGenError?.(res.status, t, 'mạng'); }
+           else if (/event-stream/i.test(res.headers?.get?.('content-type')||'') && res.body) scanStream(res.clone());
+           else gen.alive=true;
          }
        } catch {}
        return res;
@@ -1214,7 +1311,7 @@ ${parsed.dossier}
    const c=getCtx(), het=readJSON('dp_model_het',{}), day=dayKey();
    const done=Object.entries(het).filter(([,d])=>d===day).map(([m])=>m);
    const stTxt=()=>autoOn()?'<b style="color:#7c7">BẬT</b>: mỗi lượt dùng model ưu tiên cao nhất còn lượt; hết lượt hay quá tải thì tự đổi và gửi lại.':'<b style="color:#e77">TẮT</b>: script không đổi model; lỗi hết lượt hay quá tải để nguyên cho người chơi tự xử lý.';
-   const html='<b>Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, cách nhau bằng dấu phẩy. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>';
+   const html='<b>Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, cách nhau bằng dấu phẩy. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>'+(()=>{ const L=readJSON('dp_model_loi_cuoi',null); if (!L) return '<p>Lỗi gần nhất: chưa có.</p>'; const d=new Date(L.at||0), hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+d.getDate()+'/'+(d.getMonth()+1); return '<p>Lỗi gần nhất ('+hh+(L.model?', '+esc(L.model):'')+', bắt qua '+esc(L.via||'?')+'): <i>'+esc(String(L.text||'').slice(0,240))+'</i><br>Script đã: '+esc(L.act||'?')+'.</p>'; })();
    let v;
    try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join(', '), {okButton:'Lưu',cancelButton:'Hủy',customButtons:[{text:autoOn()?'Tắt tự đổi model':'Bật tự đổi model',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!autoOn(); writeJSON('dp_model_auto',on); if (!on) writeJSON('dp_model_tam',null); try { const el=HOST.document.getElementById('dp-auto-state'); if (el) el.innerHTML='Tự đổi model: '+stTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đổi model':'Bật tự đổi model'; } catch {} tell(on?'success':'warning','Tự đổi model: '+(on?'BẬT':'TẮT')+'.'); }}]}); } catch { return; }
    if (v===false || v===null || v===undefined) return;
@@ -1647,5 +1744,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
