@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.48, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.49, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.49: rung và tiếng ting bật tắt riêng (mặc định rung bật, ting tắt); máy không rung được thì chỉ báo một lần, không kêu thay.
 // 1.48: rung một phát khi lượt GM viết xong (plugin rung của Tauri, rồi lệnh rung của trình duyệt, không được thì kêu "ting"); nút bật/tắt rung trong bảng Model, mặc định bật.
 // 1.47: nút gợi ý nhận tới 4 dòng; dòng "4. !skip" mà bộ lọc hiển thị của thẻ để lại thành chữ thì script đổi thành nút thứ 4 (dòng 4 là !skip khi Hứa Thất An đang chờ, theo luật TT11); câu nhắc cuối lượt thêm ý này.
 // 1.46: tự đổi model với MỌI lỗi khi gen (bắt ở phản hồi mạng, trong luồng trả về, lượt rỗng, tin [API Error], thông báo lỗi của app); lỗi lạ đổi tạm, cùng model lỗi lạ hai lượt liền thì coi như hết lượt hôm nay; không kết nối được GGGateway thì chỉ báo; 60 giây chưa có phản ứng đầu tiên thì dừng, đổi model, gửi lại; bảng Model ghi lỗi gần nhất.
@@ -70,7 +71,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.48';
+ const SCRIPT_VER='1.49';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  async function fetchGh(name, ms) {
@@ -1288,18 +1289,22 @@ ${parsed.dossier}
      setTimeout(()=>{ genError(0,'Không có phản ứng đầu tiên sau '+giay+' giây','chờ','busy'); },1500);
    } catch (e) { console.warn('[Đại Phụng chờ phản hồi]', e); }
  }
- // 1.48: rung một phát khi lượt GM viết xong. Thử plugin rung của Tauri, rồi lệnh rung của trình duyệt; không được thì kêu "ting".
- const rungOn=()=>readJSON('dp_rung',true)!==false;
+ // 1.48–1.49: khi lượt GM viết xong: rung một phát và/hoặc kêu "ting", bật tắt riêng (mặc định rung bật, ting tắt).
+ const rungOn=()=>readJSON('dp_rung',true)!==false, tingOn=()=>readJSON('dp_ting',false)===true;
  function ting(){ const AC=HOST.AudioContext||HOST.webkitAudioContext; if (!AC) return false; const ac=HOST.__dpAC||(HOST.__dpAC=new AC()); try { ac.resume?.(); } catch {} const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime; o.frequency.value=880; g.gain.setValueAtTime(0.15,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.25); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+0.26); return true; }
- async function buzz(){
-   if (!rungOn()) return '';
+ async function rung(){
    try { const T=HOST.__TAURI__, inv=T?.core?.invoke || HOST.__TAURI_INTERNALS__?.invoke;
      if (typeof T?.haptics?.vibrate==='function') { await T.haptics.vibrate(200); return 'tauri'; }
      if (typeof inv==='function') { await inv('plugin:haptics|vibrate',{ duration:200 }); return 'tauri'; } } catch {}
    try { const nv=HOST.navigator; if (nv && typeof nv.vibrate==='function' && nv.vibrate(200)) return 'web'; } catch {}
-   let ok=false; try { ok=ting(); } catch {}
-   if (!readJSON('dp_rung_bao',false)) { writeJSON('dp_rung_bao',true); tell('info','Máy không cho script rung'+(ok?'; script kêu "ting" khi có lượt mới':'')+'. Tắt ở nút Model.',{timeOut:10000}); }
-   return ok ? 'ting' : '';
+   if (!readJSON('dp_rung_bao',false)) { writeJSON('dp_rung_bao',true); tell('info','Máy không cho rung.',{timeOut:8000}); }
+   return '';
+ }
+ async function buzz(){
+   const out=[];
+   if (rungOn()) { const r=await rung(); if (r) out.push(r); }
+   if (tingOn()) { let ok=false; try { ok=ting(); } catch {} if (ok) out.push('ting'); }
+   return out.join('+');
  }
  function onGenStart(type, _opts, dryRun){
    if (dryRun || type==='quiet' || type==='impersonate') return;
@@ -1349,10 +1354,10 @@ ${parsed.dossier}
    const c=getCtx(), het=readJSON('dp_model_het',{}), day=dayKey();
    const done=Object.entries(het).filter(([,d])=>d===day).map(([m])=>m);
    const stTxt=()=>autoOn()?'<b style="color:#7c7">BẬT</b>: mỗi lượt dùng model ưu tiên cao nhất còn lượt; hết lượt hay quá tải thì tự đổi và gửi lại.':'<b style="color:#e77">TẮT</b>: script không đổi model; lỗi hết lượt hay quá tải để nguyên cho người chơi tự xử lý.';
-   const rgTxt=()=>rungOn()?'<b style="color:#7c7">BẬT</b>':'<b style="color:#e77">TẮT</b>';
-   const html='<b>Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p><p id="dp-rung-state">Rung khi có lượt GM mới: '+rgTxt()+'</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, cách nhau bằng dấu phẩy. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>'+(()=>{ const L=readJSON('dp_model_loi_cuoi',null); if (!L) return '<p>Lỗi gần nhất: chưa có.</p>'; const d=new Date(L.at||0), hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+d.getDate()+'/'+(d.getMonth()+1); return '<p>Lỗi gần nhất ('+hh+(L.model?', '+esc(L.model):'')+', bắt qua '+esc(L.via||'?')+'): <i>'+esc(String(L.text||'').slice(0,240))+'</i><br>Script đã: '+esc(L.act||'?')+'.</p>'; })();
+   const onOff=v=>v?'<b style="color:#7c7">BẬT</b>':'<b style="color:#e77">TẮT</b>', bao=()=>'Khi có lượt GM mới: rung '+onOff(rungOn())+', tiếng ting '+onOff(tingOn());
+   const html='<b>Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p><p id="dp-rung-state">'+bao()+'</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, cách nhau bằng dấu phẩy. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>'+(()=>{ const L=readJSON('dp_model_loi_cuoi',null); if (!L) return '<p>Lỗi gần nhất: chưa có.</p>'; const d=new Date(L.at||0), hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+d.getDate()+'/'+(d.getMonth()+1); return '<p>Lỗi gần nhất ('+hh+(L.model?', '+esc(L.model):'')+', bắt qua '+esc(L.via||'?')+'): <i>'+esc(String(L.text||'').slice(0,240))+'</i><br>Script đã: '+esc(L.act||'?')+'.</p>'; })();
    let v;
-   try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join(', '), {okButton:'Lưu',cancelButton:'Hủy',customButtons:[{text:autoOn()?'Tắt tự đổi model':'Bật tự đổi model',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!autoOn(); writeJSON('dp_model_auto',on); if (!on) writeJSON('dp_model_tam',null); try { const el=HOST.document.getElementById('dp-auto-state'); if (el) el.innerHTML='Tự đổi model: '+stTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đổi model':'Bật tự đổi model'; } catch {} tell(on?'success':'warning','Tự đổi model: '+(on?'BẬT':'TẮT')+'.'); }},{text:rungOn()?'Tắt rung':'Bật rung',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!rungOn(); writeJSON('dp_rung',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML='Rung khi có lượt GM mới: '+rgTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt rung':'Bật rung'; } catch {} tell('info','Rung khi có lượt GM mới: '+(on?'BẬT':'TẮT')+'.'); if (on) buzz(); }}]}); } catch { return; }
+   try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join(', '), {okButton:'Lưu',cancelButton:'Hủy',customButtons:[{text:autoOn()?'Tắt tự đổi model':'Bật tự đổi model',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!autoOn(); writeJSON('dp_model_auto',on); if (!on) writeJSON('dp_model_tam',null); try { const el=HOST.document.getElementById('dp-auto-state'); if (el) el.innerHTML='Tự đổi model: '+stTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đổi model':'Bật tự đổi model'; } catch {} tell(on?'success':'warning','Tự đổi model: '+(on?'BẬT':'TẮT')+'.'); }},{text:rungOn()?'Tắt rung':'Bật rung',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!rungOn(); writeJSON('dp_rung',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt rung':'Bật rung'; } catch {} tell('info','Rung: '+(on?'BẬT':'TẮT')+'.'); if (on) rung(); }},{text:tingOn()?'Tắt tiếng ting':'Bật tiếng ting',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!tingOn(); writeJSON('dp_ting',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tiếng ting':'Bật tiếng ting'; } catch {} tell('info','Tiếng ting: '+(on?'BẬT':'TẮT')+'.'); if (on) { try { ting(); } catch {} } }}]}); } catch { return; }
    if (v===false || v===null || v===undefined) return;
    const list=String(v).split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
    writeJSON('dp_model_order', list.length?list:DEF_ORDER); writeJSON('dp_model_het',{});
