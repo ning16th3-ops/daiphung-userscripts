@@ -1,0 +1,25 @@
+# Mỗi lần đẩy thay đổi trong tauritavern/: xoá bộ đệm jsDelivr của các file đó,
+# để máy nào tải qua đường dự phòng jsDelivr cũng nhận bản mới sau vài phút.
+name: Xoá bộ đệm jsDelivr
+on:
+  push:
+    branches: [main]
+    paths: ['tauritavern/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xoá bộ đệm
+        run: |
+          sleep 20
+          for f in tauritavern/*; do
+            [ -f "$f" ] || continue
+            url="https://purge.jsdelivr.net/gh/${GITHUB_REPOSITORY}@main/$f"
+            echo "$url"
+            curl -fsS --retry 3 --max-time 30 "$url" || echo "không xoá được $f"
+            echo
+          done
