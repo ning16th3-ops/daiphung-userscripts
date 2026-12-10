@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.52, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.53, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.53: bỏ lệnh gõ tay đã có nút: !ooc, !note (nút OOC), "xoá n" (nút ✕ ở Trí nhớ), lời nhắc gõ !nv (nút Nhiệm vụ).
 // 1.52: nút Trí nhớ chỉ còn MỘT danh sách: Hồ sơ Hứa Thất An (gồm lời dặn ngoài vai, thói quen, điều người chơi đã sửa; dòng về NPC có tên NPC đầu dòng, lần tóm tắt sau chuyển vào hồ sơ NPC); Lưu ý ngoài vai và Đính chính cũ tự dồn vào; lệnh tóm tắt còn BỐN khối.
 // 1.51: hồ sơ Hứa Thất An thành danh sách riêng ở nút Trí nhớ (sửa, xoá, rà lại), không còn trong gói; lệnh tóm tắt xuất SÁU khối, có quy tắc mỗi điều chỉ nằm một khối; script gộp trùng trong và giữa ba danh sách (hồ sơ trùng lưu ý giữ ở lưu ý, đính chính trùng hồ sơ giữ ở hồ sơ), khi mở app và sau tóm tắt.
 // 1.50: luật và canon cũng có đường dự phòng jsDelivr (như script); dòng tình trạng ghi luật, canon lấy qua đường chính hay jsDelivr.
@@ -74,7 +75,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.52';
+ const SCRIPT_VER='1.53';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -451,7 +452,7 @@ ${parsed.dossier}
    if (r.packetLine) out.push('<p><b>Trong gói ký ức (lúc tóm tắt):</b><br>' + esc(r.packetLine) + '</p>');
    if (r.loose.length) out.push('<p><b>Đã đóng sau đó:</b><br>' + r.loose.map(esc).join('<br>') + '</p>');
    if (!r.open.length && !r.packetLine) out.push('<p>Chưa thấy bảng nhiệm vụ nào trong chat.</p>');
-   out.push('<p><small>Gom từ các bảng GM đã in, không gọi AI. Muốn GM in lại bảng thì gõ !nv.</small></p></div>');
+   out.push('<p><small>Gom từ các bảng GM đã in, không gọi AI.</small></p></div>');
    return out.join('');
  }
  async function showQuests() {
@@ -1420,7 +1421,7 @@ ${parsed.dossier}
  function fill(text) {
    try { const ta=HOST.document.querySelector('#send_textarea'); if (!ta) return null; ta.value=text; ta.dispatchEvent(new HOST.Event('input',{bubbles:true})); return ta; } catch { return null; }
  }
- function sendText(text) { const ta=fill(text); if (!ta) return; passNext=true; try { HOST.document.querySelector('#send_but')?.click(); } finally { passNext=false; } }
+ function sendText(text) { const ta=fill(text); if (!ta) return; HOST.document.querySelector('#send_but')?.click(); }
  async function ask(title, hint, okText) {
    const c=getCtx();
    try { const v=await c.callGenericPopup('<b>'+esc(title)+'</b>'+(hint?'<p>'+hint+'</p>':''), c.POPUP_TYPE.INPUT ?? 3, '', {okButton:okText||'Gửi',cancelButton:'Hủy',rows:3}); return (v===false||v===null||v===undefined)?null:String(v).trim(); } catch { return null; }
@@ -1459,20 +1460,13 @@ ${parsed.dossier}
    } catch (e) { console.warn('[Đại Phụng xoá bản cũ]', e); }
  }
  function addNote(t){ const list=htaOf().slice(); list.push({t, key:'', npc:'', at:Date.now(), turn:turnNow(getCtx()), src:'ooc'}); saveHta(list); }
- function removeNotes(text){
-   const m=String(text).match(/^\s*(?:xo[aá]|xoá|xóa|bỏ)\s+(đc|dc|đính\s*chính)?\s*([\d,\s#]+)$/iu); if (!m) return false;
-   const idx=new Set(m[2].split(/[,\s#]+/).filter(Boolean).map(Number));
-   const list=htaOf().filter(e=>!idx.has(e.id)); saveHta(list);
-   tell('success','Đã xoá dòng số '+[...idx].join(', ')+' ở Hồ sơ Hứa Thất An. Còn '+list.length+' dòng.'); return true;
- }
  async function oocFlow(preset, mode) {
-   const c=getCtx(), nh=htaOf().length;
+   const c=getCtx();
    let text=preset;
-   if (text==null) text=await ask('Lưu ý ngoài vai (OOC)', 'Viết điều muốn GM sửa hoặc ghi nhớ.'+(nh?'<br>Hồ sơ Hứa Thất An đang có '+nh+' dòng (xem ở nút Trí nhớ). Gõ "xoá 3" để bỏ dòng số 3.':''), 'Tiếp');
+   if (text==null) text=await ask('Lưu ý ngoài vai (OOC)', 'Viết điều muốn GM sửa hoặc ghi nhớ.', 'Tiếp');
    if (!text) return;
    const pre=String(text).match(/^\s*[!\/](ooc|note)\b\s*([\s\S]*)$/iu);
    if (pre) { text=pre[2].trim(); if (!mode && pre[1].toLowerCase()==='note') mode='nho'; if (!text) return; }
-   if (removeNotes(text)) return;
    if (!mode) {
      let r;
      const tg=oocTarget(c), dich=!tg?'Chat chưa có lượt nào.':(tg.user?'GM viết câu trả lời mới cho tin cuối của người chơi: «'+esc(tg.preview)+'», theo lời dặn này.':'GM viết lại lượt cuối: «'+esc(tg.preview)+'». Viết xong thì bản cũ bị xoá.');
@@ -1483,27 +1477,8 @@ ${parsed.dossier}
    if (mode==='sua') { if (rewriteLast(text)) tell('info','Đang cho GM viết lại lượt trước…'); }
    else { addNote(text); tell('success','Đã ghi vào Hồ sơ Hứa Thất An; áp dụng từ lượt tới.'); }
  }
- // Gõ tay !ooc / !note: chặn trước khi app gửi.
- let passNext=false;
- function interceptSend(ev) {
-   try {
-     if (passNext) return;
-     if (ev.type==='keydown' && !(ev.key==='Enter' && !ev.shiftKey)) return;
-     if (ev.type==='click' && !ev.target?.closest?.('#send_but')) return;
-     if (ev.type==='keydown' && ev.target?.id!=='send_textarea') return;
-     const ta=HOST.document.querySelector('#send_textarea'); const v=String(ta?.value||'');
-     const m=v.match(/^\s*[!\/](ooc|note)\b\s*([\s\S]*)$/iu); if (!m) return;
-     ev.preventDefault(); ev.stopImmediatePropagation(); ev.stopPropagation();
-     ta.value=''; ta.dispatchEvent(new HOST.Event('input',{bubbles:true}));
-     const body=m[2].trim(); if (!body) { oocFlow(null, m[1].toLowerCase()==='note'?'nho':null); return; }
-     oocFlow(body, m[1].toLowerCase()==='note'?'nho':'sua');
-   } catch (e) { console.warn('[Đại Phụng OOC]', e); }
- }
- try {
-   const doc=HOST.document;
-   if (HOST.__dpInterceptSend) { doc.removeEventListener('click',HOST.__dpInterceptSend,true); doc.removeEventListener('keydown',HOST.__dpInterceptSend,true); }
-   doc.addEventListener('click',interceptSend,true); doc.addEventListener('keydown',interceptSend,true); HOST.__dpInterceptSend=interceptSend;
- } catch (e) { console.warn('[Đại Phụng OOC]', e); }
+ // 1.53: bỏ chặn !ooc / !note gõ tay; gỡ bộ chặn của bản cũ nếu còn.
+ try { const doc=HOST.document; if (HOST.__dpInterceptSend) { doc.removeEventListener('click',HOST.__dpInterceptSend,true); doc.removeEventListener('keydown',HOST.__dpInterceptSend,true); HOST.__dpInterceptSend=null; } } catch {}
  try {
    eventOn(getButtonEvent('Trí nhớ'), showMemory);
    eventOn(getButtonEvent('Model'), editModels);
