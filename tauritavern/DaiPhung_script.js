@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.53, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.54, 11/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.54: câu [NHẮC] cuối tin chỉ còn phần gợi ý (bỏ câu về bảng nhiệm vụ và việc Hứa Thất An tự phản ứng); sổ trí nhớ gửi ngay sau gói ký ức (cuối phần hệ thống), không còn sát tin cuối.
 // 1.53: bỏ lệnh gõ tay đã có nút: !ooc, !note (nút OOC), "xoá n" (nút ✕ ở Trí nhớ), lời nhắc gõ !nv (nút Nhiệm vụ).
 // 1.52: nút Trí nhớ chỉ còn MỘT danh sách: Hồ sơ Hứa Thất An (gồm lời dặn ngoài vai, thói quen, điều người chơi đã sửa; dòng về NPC có tên NPC đầu dòng, lần tóm tắt sau chuyển vào hồ sơ NPC); Lưu ý ngoài vai và Đính chính cũ tự dồn vào; lệnh tóm tắt còn BỐN khối.
 // 1.51: hồ sơ Hứa Thất An thành danh sách riêng ở nút Trí nhớ (sửa, xoá, rà lại), không còn trong gói; lệnh tóm tắt xuất SÁU khối, có quy tắc mỗi điều chỉ nằm một khối; script gộp trùng trong và giữa ba danh sách (hồ sơ trùng lưu ý giữ ở lưu ý, đính chính trùng hồ sơ giữ ở hồ sơ), khi mở app và sau tóm tắt.
@@ -75,7 +76,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.53';
+ const SCRIPT_VER='1.54';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -510,7 +511,7 @@ ${parsed.dossier}
      applyTail(data);
    } catch (err) { console.warn('[Đại Phụng số gieo]', err); }
  }
- const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng 3–10 từ, một việc cụ thể; Hứa Thất An đang chờ hoặc không có việc gì gấp thì thêm dòng 4. !skip. Bảng 📋 NHIỆM VỤ đặt trong lời kể, đúng lúc nhận việc. Hứa Thất An chỉ tự phản ứng ngắn với NPC (đáp, hỏi lại, gật đầu), không tự làm việc; chỉ dừng chờ người chơi ở quyết định quan trọng.';
+ const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng 3–10 từ, một việc cụ thể; Hứa Thất An đang chờ hoặc không có việc gì gấp thì thêm dòng 4. !skip.';
  let counter, fixed={key:null,tokens:0};
  function ensureCounter(){
    try{
@@ -1079,9 +1080,8 @@ ${parsed.dossier}
      const hasAny=Object.keys(mem.npc).length || Object.values(mem.chung).some(Boolean) || Object.keys(mem.xian).length || mem.su.length || htaOf().length;
      if (!hasAny) return;
      lastMemory=memoryText(mem, keys, full);
-     let at=-1; for (let i=data.chat.length-1;i>=0;i--) if (data.chat[i]?.role==='user') { at=i; break; }
-     const msg={ role:'system', content:lastMemory };
-     if (at<0) data.chat.push(msg); else data.chat.splice(at,0,msg);
+     let at=firstTurn(data.chat); const pi=data.chat.findIndex(m=>m && typeof m.content==='string' && (m.content.includes(WB_MARK) || isPacketText(m.content))); if (pi>=at) at=pi+1;   // ngay sau gói ký ức
+     data.chat.splice(at,0,{ role:'system', content:lastMemory });
      applyTail(data);
    } catch (err) { console.warn('[Đại Phụng trí nhớ]', err); }
  }
