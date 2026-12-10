@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.46, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.47, 10/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.47: nút gợi ý nhận tới 4 dòng; dòng "4. !skip" mà bộ lọc hiển thị của thẻ để lại thành chữ thì script đổi thành nút thứ 4 (dòng 4 là !skip khi Hứa Thất An đang chờ, theo luật TT11); câu nhắc cuối lượt thêm ý này.
 // 1.46: tự đổi model với MỌI lỗi khi gen (bắt ở phản hồi mạng, trong luồng trả về, lượt rỗng, tin [API Error], thông báo lỗi của app); lỗi lạ đổi tạm, cùng model lỗi lạ hai lượt liền thì coi như hết lượt hôm nay; không kết nối được GGGateway thì chỉ báo; 60 giây chưa có phản ứng đầu tiên thì dừng, đổi model, gửi lại; bảng Model ghi lỗi gần nhất.
 // 1.45: sổ trí nhớ gửi mỗi lượt chỉ gồm ghi chú mới hoặc đã đổi sau gói ký ức (không chép lại thứ còn nguyên trong gói; tuyến đóng sau gói ghi 已结); gói mới bỏ mục [5.] và dòng Quan hệ (script cắt nếu AI vẫn viết, dòng mục 5 chưa có thì sang Lưu ý ngoài vai).
 // 1.44: mỗi lần tóm tắt AI xuất lại hai danh sách đã gộp (LỜI DẶN, ĐÍNH CHÍNH), script THAY danh sách cũ; script tự gộp dòng gần giống nhau (cùng con số, trùng từ 80% số chữ) trong hai danh sách, một lần khi mở app và mỗi khi thêm dòng.
@@ -68,7 +69,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.46';
+ const SCRIPT_VER='1.47';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  async function fetchGh(name, ms) {
@@ -487,7 +488,7 @@ ${parsed.dossier}
      applyTail(data);
    } catch (err) { console.warn('[Đại Phụng số gieo]', err); }
  }
- const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng 3–10 từ, một việc cụ thể. Bảng 📋 NHIỆM VỤ đặt trong lời kể, đúng lúc nhận việc. Hứa Thất An chỉ tự phản ứng ngắn với NPC (đáp, hỏi lại, gật đầu), không tự làm việc; chỉ dừng chờ người chơi ở quyết định quan trọng.';
+ const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng 3–10 từ, một việc cụ thể; Hứa Thất An đang chờ hoặc không có việc gì gấp thì thêm dòng 4. !skip. Bảng 📋 NHIỆM VỤ đặt trong lời kể, đúng lúc nhận việc. Hứa Thất An chỉ tự phản ứng ngắn với NPC (đáp, hỏi lại, gật đầu), không tự làm việc; chỉ dừng chờ người chơi ở quyết định quan trọng.';
  let counter, fixed={key:null,tokens:0};
  function ensureCounter(){
    try{
@@ -602,7 +603,7 @@ ${parsed.dossier}
    const body=line.replace(/\*\*|__|`/g,'').replace(/^[^💡]*💡\s*(?:G[ợơ]i\s*ý)?\s*[:：]?/iu,' ');
    const parts=body.split(/(?:^|[\s·|;,])([1-9])[.)．]\s+/u), out=[];
    for(let i=1;i+1<parts.length;i+=2){ const t=parts[i+1].replace(/[\s·|;,]+$/u,'').trim(); if(t) out.push({n:parts[i],t}); }
-   return out.slice(0,3);
+   return out.slice(0,4);
  }
  function lastGmIndex(c){ for(let i=c.chat.length-1;i>=0;i--){ const m=c.chat[i]; if(!m||m.is_system) continue; return m.is_user?-1:i; } return -1; }
  function sendNumber(n){
@@ -671,6 +672,28 @@ ${parsed.dossier}
    } catch(e){ console.warn('[Đại Phụng gập gợi ý]', e); }
  }
  try { for (const ev of [tavern_events.MESSAGE_SENT, tavern_events.USER_MESSAGE_RENDERED].filter(Boolean)) eventOn(ev, ()=>{ closeGoiY(); setTimeout(closeGoiY,300); }); } catch {}
+ // 1.47: bộ lọc hiển thị trong thẻ chỉ dựng 3 nút; dòng "4. !skip" còn lại thành chữ thường bên dưới khung. Script đổi dòng đó thành nút thứ 4.
+ function addSkipBtn(){
+   let n=0;
+   try {
+     const seen=new Set(), isCls=(e,re)=>e && e.classList && [...e.classList].some(k=>re.test(k));
+     const skipText=node=>{ const t=String(node.textContent||'').replace(/\s+/g,' ').trim(), b=t.replace(/^4[.)．]\s*/u,''); return /^!skip\b/i.test(b) && b.length<=40 && (node.nodeType!==1 || /^(OL|P|DIV|LI|SPAN)$/.test(node.tagName)) ? b : ''; };
+     const walk=root=>{ if(!root || seen.has(root)) return; seen.add(root);
+       root.querySelectorAll('details').forEach(d=>{
+         if (!isCls(d,/(^|-)dp-goiy$/) || d.dataset.dpSkip) return;
+         const btns=[...d.querySelectorAll('*')].filter(e=>isCls(e,/(^|-)dp-goiy-btn$/)); if (btns.length!==3) return;
+         let sib=d.nextSibling, k=0;
+         while (sib && k<4) { if (sib.nodeType===3 && !String(sib.textContent).trim()) { sib=sib.nextSibling; continue; }
+           const t=skipText(sib);
+           if (t) { const b=btns[2].cloneNode(false); b.textContent=t; btns[2].parentNode.appendChild(b); sib.remove(); d.dataset.dpSkip='1'; n++; break; }
+           sib=sib.nextSibling; k++; }
+       });
+       root.querySelectorAll('*').forEach(e=>{ if(e.shadowRoot) walk(e.shadowRoot); }); };
+     walk(HOST.document);
+   } catch(e){ console.warn('[Đại Phụng nút skip]', e); }
+   return n;
+ }
+ try { for (const ev of [tavern_events.CHARACTER_MESSAGE_RENDERED, tavern_events.MESSAGE_UPDATED, tavern_events.MESSAGE_SWIPED, tavern_events.CHAT_CHANGED, tavern_events.MESSAGE_RECEIVED].filter(Boolean)) eventOn(ev, ()=>{ setTimeout(addSkipBtn,150); setTimeout(addSkipBtn,600); }); setTimeout(addSkipBtn,1500); } catch {}
  function onGoiYClick(ev){
    try {
      const path=typeof ev.composedPath==='function'?ev.composedPath():[ev.target];
@@ -1744,5 +1767,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,addSkipBtn,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
