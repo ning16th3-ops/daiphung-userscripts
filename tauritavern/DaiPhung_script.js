@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.62, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.63, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.63: bảng tên NPC bỏ "Lần đầu" và "Nhắc tới n lần" (chỉ đếm từ lần tóm tắt gần nhất nên sai); mục câu nhắc gần nhất đổi tên "Gần đây".
 // 1.62: luật, canon tải theo đường lần trước chạy được (dp_gh_via); lượt rỗng hay bị bộ lọc chặn chỉ đổi tạm, không tính lỗi lạ; tóm tắt hiện đếm giây và bước đang làm; tin Ký ức hiện gập; bảng bấm vào tên NPC bỏ 意, 知, 在场 và dòng Biết gì, Tình trạng của hồ sơ.
 // 1.61: người chơi bấm ngừng gen thì không coi là lỗi: không đổi model, không gửi lại, không tính vào lỗi lạ.
 // 1.60: lượt GM xong lúc app nằm nền: gửi thông báo hệ thống "GM đã viết xong" (phần thông báo của Tauri); không gửi được thì khi mở lại app báo một lần.
@@ -84,7 +85,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.62';
+ const SCRIPT_VER='1.63';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1856,7 +1857,7 @@ ${parsed.dossier}
      for (const raw of readableText(m.mes).split('\n')) { const l=cleanLine(raw); if (!l) continue;
        const n=lowerNFC(l).split(low).length-1; if (!n) continue; count+=n;
        for (const sen of l.split(/(?<=[.!?…]["”’)]?)\s+/u)) if (lowerNFC(sen).includes(low)) found.push(sen.replace(/^[-–•]\s*/u,'')); } });
-   return {count, first:found[0]||'', last:found.slice(1).slice(-3)};
+   return {count, first:found[0]||'', last:found.slice(-3)};   // 1.63: không còn dòng Lần đầu nên Gần đây lấy cả câu đầu
  }
  let khungTen=null;
  function dongKhungTen(){ if (khungTen) { khungTen.remove(); khungTen=null; } }
@@ -1879,9 +1880,7 @@ ${parsed.dossier}
      const ns=npcNames(r), su=mem.su.filter(v=>ns.some(n=>v.includes(n))).slice(-8);
      if (su.length) { head('Việc liên quan (事)'); su.forEach(v=>add('• '+v)); }
    }
-   head('Nhắc tới '+sw.count+' lần');
-   if (sw.first) add('Lần đầu: '+sw.first);
-   sw.last.forEach(t=>add('• '+t));
+   if (sw.last.length) { head('Gần đây'); sw.last.forEach(t=>add('• '+t)); }
    const nen=r && r.base ? String(r.base).split('\n').filter(l=>!/^\s*[-•*]?\s*(Biết gì|Tình trạng)\s*[:：]/u.test(l)).join('\n').trim() : '';   // 1.62: bỏ phần chỉ GM được biết
    if (nen) { head('Hồ sơ nền (gói ký ức)'); add(nen,'white-space:pre-wrap;opacity:.9;'); }
    if (!nen && !sw.count && !dc.length) add('Chưa có gì về người này.');
