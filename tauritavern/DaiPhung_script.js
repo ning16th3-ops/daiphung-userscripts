@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.54, 11/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.55, 11/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.55: canh 60 giây chỉ đếm lúc app đang hiện trên màn hình; lúc chuyển sang app khác, hay quãng app bị Android tạm dừng, không tính.
 // 1.54: câu [NHẮC] cuối tin chỉ còn phần gợi ý (bỏ câu về bảng nhiệm vụ và việc Hứa Thất An tự phản ứng); sổ trí nhớ gửi ngay sau gói ký ức (cuối phần hệ thống), không còn sát tin cuối.
 // 1.53: bỏ lệnh gõ tay đã có nút: !ooc, !note (nút OOC), "xoá n" (nút ✕ ở Trí nhớ), lời nhắc gõ !nv (nút Nhiệm vụ).
 // 1.52: nút Trí nhớ chỉ còn MỘT danh sách: Hồ sơ Hứa Thất An (gồm lời dặn ngoài vai, thói quen, điều người chơi đã sửa; dòng về NPC có tên NPC đầu dòng, lần tóm tắt sau chuyển vào hồ sơ NPC); Lưu ý ngoài vai và Đính chính cũ tự dồn vào; lệnh tóm tắt còn BỐN khối.
@@ -76,7 +77,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.54';
+ const SCRIPT_VER='1.55';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1359,11 +1360,24 @@ ${parsed.dossier}
    if (tingOn()) { let ok=false; try { ok=ting(); } catch {} if (ok) out.push('ting'); }
    return out.join('+');
  }
+ // 1.55: đếm thời gian chờ chỉ khi app đang hiện; quãng ngắt dài giữa hai nhịp (app bị dừng ngầm) cũng không tính.
+ function wdArm(id){
+   const buoc=()=>Math.min(1000, wdMs()); let used=0, last=Date.now();
+   const tick=()=>{
+     if (gen.id!==id || gen.done || gen.alive || gen.handled) return;
+     const now=Date.now(), d=now-last; last=now;
+     let hien=true; try { hien=HOST.document.visibilityState!=='hidden'; } catch {}
+     if (hien && d<=buoc()*4+1000) used+=d;
+     if (used>=wdMs()) { wdFire(id); return; }
+     setTimeout(tick, buoc());
+   };
+   setTimeout(tick, buoc());
+ }
  function onGenStart(type, _opts, dryRun){
    if (dryRun || type==='quiet' || type==='impersonate') return;
    const c=getCtx();
    gen={ id:gen.id+1, type:type||'normal', t0:Date.now(), startLen:c.chat.length, seen:false, alive:false, done:false, endAt:0, handled:false };
-   if (autoOn() && isGoogle(c) && streamOn(c) && (gen.type==='normal' || gen.type==='regenerate')) { const id=gen.id; setTimeout(()=>wdFire(id), wdMs()); }
+   if (autoOn() && isGoogle(c) && streamOn(c) && (gen.type==='normal' || gen.type==='regenerate')) wdArm(gen.id);
  }
  function onGenEnd(){ if (!gen.done) { gen.done=true; gen.endAt=Date.now(); } }
  function onGenReceived(){
