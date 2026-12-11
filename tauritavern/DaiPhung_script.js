@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.60, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.61, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.61: người chơi bấm ngừng gen thì không coi là lỗi: không đổi model, không gửi lại, không tính vào lỗi lạ.
 // 1.60: lượt GM xong lúc app nằm nền: gửi thông báo hệ thống "GM đã viết xong" (phần thông báo của Tauri); không gửi được thì khi mở lại app báo một lần.
 // 1.59: nút gợi ý số 4 "!skip" lúc nào cũng hiện (GM không cần viết dòng 4. !skip; luật TT16); câu [NHẮC] bỏ vế về dòng 4.
 // 1.58: câu [NHẮC] gợi ý bỏ giới hạn 3–10 từ, thay bằng "ngắn gọn, đơn giản" (luật TT15).
@@ -82,7 +83,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.60';
+ const SCRIPT_VER='1.61';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1377,7 +1378,7 @@ ${parsed.dossier}
  function wdFire(id){
    try {
      if (gen.id!==id || gen.done || gen.alive || !gen.seen || gen.handled) return;
-     const c=getCtx(), giay=Math.round(wdMs()/1000);
+     const c=getCtx(), giay=Math.round(wdMs()/1000); gen.wdStop=true;
      try { if (typeof c.stopGeneration==='function') c.stopGeneration(); else if (typeof HOST.stopAllGeneration==='function') HOST.stopAllGeneration(); else HOST.document.querySelector('#mes_stop')?.click(); } catch {}
      setTimeout(()=>{ genError(0,'Không có phản ứng đầu tiên sau '+giay+' giây','chờ','busy'); },1500);
    } catch (e) { console.warn('[Đại Phụng chờ phản hồi]', e); }
@@ -1443,6 +1444,9 @@ ${parsed.dossier}
    if (autoOn() && isGoogle(c) && streamOn(c) && (gen.type==='normal' || gen.type==='regenerate')) wdArm(gen.id);
  }
  function onGenEnd(){ if (!gen.done) { gen.done=true; gen.endAt=Date.now(); } }
+ // 1.61: người chơi tự bấm ngừng (không phải bộ canh của script dừng): bỏ qua mọi lỗi của lượt đó.
+ function nguoiDung(){ if (gen.wdStop || gen.handled) return; gen.userStop=true; gen.handled=true; }
+ try { HOST.document.addEventListener('click', ev=>{ try { const t=ev.target; if (t && t.closest && t.closest('#mes_stop') && !gen.done) nguoiDung(); } catch {} }, true); } catch {}
  // 1.56: lượt rỗng: đọc lý do dừng Google gửi kèm trong luồng.
  function lyDoRong(r){ const x=String(r||'');
    if (!x) return { ten:'Google không gửi lý do', loai:'' };
@@ -1472,6 +1476,7 @@ ${parsed.dossier}
    if (tavern_events.GENERATION_STARTED) eventOn(tavern_events.GENERATION_STARTED, onGenStart);
    if (tavern_events.STREAM_TOKEN_RECEIVED) eventOn(tavern_events.STREAM_TOKEN_RECEIVED, ()=>{ gen.alive=true; });
    for (const ev of [tavern_events.GENERATION_ENDED, tavern_events.GENERATION_STOPPED].filter(Boolean)) eventOn(ev, onGenEnd);
+   if (tavern_events.GENERATION_STOPPED) eventOn(tavern_events.GENERATION_STOPPED, nguoiDung);
    if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, ()=>setTimeout(onGenReceived,100));
  } catch (e) { console.warn('[Đại Phụng theo dõi gen]', e); }
  HOST.__dpGenError=genError;
