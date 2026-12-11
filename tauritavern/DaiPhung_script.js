@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.63, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.64, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.64: bảng tên NPC, phần hồ sơ nền chỉ giữ dòng NPC, Nhận dạng, Xưng hô, Việc đã xảy ra (bỏ Tóm lược, Tính cách và giọng, Quan hệ vì hay lẫn cảm xúc thật, ý định).
 // 1.63: bảng tên NPC bỏ "Lần đầu" và "Nhắc tới n lần" (chỉ đếm từ lần tóm tắt gần nhất nên sai); mục câu nhắc gần nhất đổi tên "Gần đây".
 // 1.62: luật, canon tải theo đường lần trước chạy được (dp_gh_via); lượt rỗng hay bị bộ lọc chặn chỉ đổi tạm, không tính lỗi lạ; tóm tắt hiện đếm giây và bước đang làm; tin Ký ức hiện gập; bảng bấm vào tên NPC bỏ 意, 知, 在场 và dòng Biết gì, Tình trạng của hồ sơ.
 // 1.61: người chơi bấm ngừng gen thì không coi là lỗi: không đổi model, không gửi lại, không tính vào lỗi lạ.
@@ -85,7 +86,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.63';
+ const SCRIPT_VER='1.64';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1861,6 +1862,14 @@ ${parsed.dossier}
  }
  let khungTen=null;
  function dongKhungTen(){ if (khungTen) { khungTen.remove(); khungTen=null; } }
+ // 1.64: hồ sơ nền trong bảng tên NPC: chỉ giữ dòng NPC, Nhận dạng, Xưng hô, Việc đã xảy ra (kèm các dòng con của nó).
+ function hoSoNhin(base){
+   const GIU=/^(NPC|Nhận dạng|Xưng hô|Việc đã xảy ra)$/u; let cur='', out=[];
+   for (const l of String(base||'').split('\n')) { const m=l.match(/^\s*[-•*]?\s*([^:：\n|]{2,30}?)\s*[:：]/u);
+     if (m && !/^D\d+/u.test(m[1].trim())) cur=m[1].trim();
+     if (cur && GIU.test(cur) && l.trim()) out.push(l); }
+   return out.join('\n').trim();
+ }
  function moKhungTen(hit){
    const c=getCtx(), d=HOST.document, mem=memNow(c), r=hit.key?mem.npc[hit.key]:null;
    dongKhungTen();
@@ -1881,7 +1890,7 @@ ${parsed.dossier}
      if (su.length) { head('Việc liên quan (事)'); su.forEach(v=>add('• '+v)); }
    }
    if (sw.last.length) { head('Gần đây'); sw.last.forEach(t=>add('• '+t)); }
-   const nen=r && r.base ? String(r.base).split('\n').filter(l=>!/^\s*[-•*]?\s*(Biết gì|Tình trạng)\s*[:：]/u.test(l)).join('\n').trim() : '';   // 1.62: bỏ phần chỉ GM được biết
+   const nen=r && r.base ? hoSoNhin(r.base) : '';   // 1.62–1.64: chỉ phần Hứa Thất An nhìn thấy được
    if (nen) { head('Hồ sơ nền (gói ký ức)'); add(nen,'white-space:pre-wrap;opacity:.9;'); }
    if (!nen && !sw.count && !dc.length) add('Chưa có gì về người này.');
    d.body.appendChild(box); khungTen=box;
