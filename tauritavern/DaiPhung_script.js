@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.58, 11/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.59, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.59: nút gợi ý số 4 "!skip" lúc nào cũng hiện (GM không cần viết dòng 4. !skip; luật TT16); câu [NHẮC] bỏ vế về dòng 4.
 // 1.58: câu [NHẮC] gợi ý bỏ giới hạn 3–10 từ, thay bằng "ngắn gọn, đơn giản" (luật TT15).
 // 1.57: viết lại theo OOC mà bản mới rỗng hay lỗi thì KHÔNG xoá bản cũ nữa (trước đây xoá luôn, nên mất lượt GM); bản cũ chỉ bị bỏ 2 giây sau khi chắc bản mới không lỗi. Lỗi rơi vào bản vuốt: bỏ bản vuốt lỗi; đang viết lại theo OOC thì đổi model rồi tự viết lại theo đúng lời OOC đó. Đổi tạm model mà không tự gửi lại thì lần gen kế tiếp (kể cả người chơi tự bấm) vẫn dùng model đã đổi.
 // 1.56: lượt rỗng ghi lý do dừng Google gửi kèm (hết token, bộ lọc chặn…); hết token thì không đổi model, chỉ báo nâng độ dài trả lời. Bảng Model có ô điền số giây chờ phản ứng đầu tiên (dp_wd_giay, mặc định 60).
@@ -80,7 +81,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.58';
+ const SCRIPT_VER='1.59';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -515,7 +516,7 @@ ${parsed.dossier}
      applyTail(data);
    } catch (err) { console.warn('[Đại Phụng số gieo]', err); }
  }
- const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng ngắn gọn, đơn giản, một việc cụ thể; Hứa Thất An đang chờ hoặc không có việc gì gấp thì thêm dòng 4. !skip.';
+ const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng ngắn gọn, đơn giản, một việc cụ thể.';
  let counter, fixed={key:null,tokens:0};
  function ensureCounter(){
    try{
@@ -709,11 +710,11 @@ ${parsed.dossier}
        root.querySelectorAll('details').forEach(d=>{
          if (!isCls(d,/(^|-)dp-goiy$/) || d.dataset.dpSkip) return;
          const btns=[...d.querySelectorAll('*')].filter(e=>isCls(e,/(^|-)dp-goiy-btn$/)); if (btns.length!==3) return;
-         let sib=d.nextSibling, k=0;
+         let sib=d.nextSibling, k=0, t='!skip';   // 1.59: luôn có nút 4; GM lỡ viết dòng "4. !skip …" thì lấy chữ đó và bỏ dòng thừa
          while (sib && k<4) { if (sib.nodeType===3 && !String(sib.textContent).trim()) { sib=sib.nextSibling; continue; }
-           const t=skipText(sib);
-           if (t) { const b=btns[2].cloneNode(false); b.textContent=t; btns[2].parentNode.appendChild(b); sib.remove(); d.dataset.dpSkip='1'; n++; break; }
+           const x=skipText(sib); if (x) { t=x; sib.remove(); break; }
            sib=sib.nextSibling; k++; }
+         const b=btns[2].cloneNode(false); b.textContent=t; btns[2].parentNode.appendChild(b); d.dataset.dpSkip='1'; n++;
        });
        root.querySelectorAll('*').forEach(e=>{ if(e.shadowRoot) walk(e.shadowRoot); }); };
      walk(HOST.document);
