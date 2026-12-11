@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.56, 11/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.57, 11/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.57: viết lại theo OOC mà bản mới rỗng hay lỗi thì KHÔNG xoá bản cũ nữa (trước đây xoá luôn, nên mất lượt GM); bản cũ chỉ bị bỏ 2 giây sau khi chắc bản mới không lỗi. Lỗi rơi vào bản vuốt: bỏ bản vuốt lỗi; đang viết lại theo OOC thì đổi model rồi tự viết lại theo đúng lời OOC đó. Đổi tạm model mà không tự gửi lại thì lần gen kế tiếp (kể cả người chơi tự bấm) vẫn dùng model đã đổi.
 // 1.56: lượt rỗng ghi lý do dừng Google gửi kèm (hết token, bộ lọc chặn…); hết token thì không đổi model, chỉ báo nâng độ dài trả lời. Bảng Model có ô điền số giây chờ phản ứng đầu tiên (dp_wd_giay, mặc định 60).
 // 1.55: canh 60 giây chỉ đếm lúc app đang hiện trên màn hình; lúc chuyển sang app khác, hay quãng app bị Android tạm dừng, không tính.
 // 1.54: câu [NHẮC] cuối tin chỉ còn phần gợi ý (bỏ câu về bảng nhiệm vụ và việc Hứa Thất An tự phản ứng); sổ trí nhớ gửi ngay sau gói ký ức (cuối phần hệ thống), không còn sát tin cuối.
@@ -78,7 +79,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.56';
+ const SCRIPT_VER='1.57';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -911,8 +912,9 @@ ${parsed.dossier}
      if (!oocFor) return; const c=getCtx(), i=oocFor.idx, m=c.chat[i];
      if (typeof id==='number' && id!==i) return;
      if (!m || m.is_user || /^\s*\[API Error\]/i.test(String(m.mes||''))) return;
+     const tt=String(m.mes||'').trim(); if (!tt || tt==='...' || gen.handled) return;   // 1.57: bản mới rỗng hay lỗi: không coi là đã viết lại
      const sig=normTxt(m.mes).slice(0,200)+'|'+String(m.mes||'').length; if (oocFor.sig===sig || (!oocFor.fresh && String(m.mes||'')===oocFor.oldRaw)) return; oocFor.sig=sig;
-     dropOldSwipe(c, i);
+     { const gid=gen.id; setTimeout(()=>{ if (gen.id===gid && !gen.handled) dropOldSwipe(getCtx(), i); },2000); }   // 1.57: chỉ bỏ bản cũ khi chắc lượt mới không lỗi
      const lines=parseChinh(m.mes), mem=buildMemory(c.chat);
      if (!lines.length) { tell('info','GM đã viết lại lượt trước. Không ghi thêm gì vào Hồ sơ Hứa Thất An (lời dặn chỉ dùng cho lượt này).',{timeOut:7000}); return; }
      const r=applyChinh(lines, mem, turnNow(c), oocFor.ids); oocFor.ids=r.added;
@@ -1234,6 +1236,7 @@ ${parsed.dossier}
    const now=Date.now(); retries=retries.filter(t=>now-t<120000); 
    tell('warning',m+(tam?' đang quá tải (503). Lượt này dùng tạm ':' hết lượt hôm nay. Đã chuyển sang ')+next+((busy||noRetry)?'.':', đang gửi lại…'),{timeOut:8000});
    if (!noRetry && !busy && retries.length<order().length) { retries.push(now); keepTamOnce=true; setTimeout(regenerate,1500); }
+   else if (tam) keepTamOnce=true;   // 1.57: không tự gửi lại: lần gen kế tiếp vẫn dùng model tạm
    setTimeout(updateCounter,800);
    return next;
  }
@@ -1242,6 +1245,27 @@ ${parsed.dossier}
  function errKind(status, t){ t=String(t||''); if (status===429 || /RESOURCE_EXHAUSTED|quota|rate.?limit|too many requests|exceeded your|limit (?:reached|exceeded)|daily limit|free tier|status 429|\b429\b|额度|配额|用尽|上限|次数已/i.test(t)) return 'quota'; if (status===503 || status===502 || status===504 || /status 50[234]|\b50[234]\b|UNAVAILABLE|overloaded|high demand|try again later|temporarily|DEADLINE_EXCEEDED|timed? ?out|繁忙|过载/i.test(t)) return 'busy'; return ''; }
  // Có bản app ghi lỗi API thành một tin của GM ("[API Error] …") thay vì báo lỗi: xoá tin đó rồi xử lý như trên.
  let lastErrAt=-1;
+ // 1.57: bỏ bản vuốt lỗi (bản đang hiện, là bản cuối) của lượt GM số i; lượt và các bản cũ giữ nguyên.
+ async function boBanVuot(i){
+   const c=getCtx(), m=c.chat[i]; if (!m || !Array.isArray(m.swipes) || m.swipes.length<2) return false;
+   const n=m.swipes.length;
+   try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/delswipe',{showOutput:false}); if ((c.chat[i]?.swipes||[]).length<n) return true; } } catch {}
+   try { const b=HOST.document.querySelector('#chat .mes[mesid="'+i+'"] .swipe_left'); if (b) { b.click(); return true; } } catch {}
+   return false;
+ }
+ // 1.57: sau lỗi ở một bản vuốt: bỏ bản lỗi; đang viết lại theo OOC thì tự viết lại theo đúng lời OOC (đã đổi model), không thì báo.
+ async function sauVuotLoi(i, nx){
+   if (gen.vuotXong) return; gen.vuotXong=true;
+   const c=getCtx(), m=c.chat[i]; if (!m || m.is_user) return;
+   const t=String(m.mes||'').trim(), hong=!t || t==='...' || isErrText(t);
+   const bo=hong ? await boBanVuot(i) : false;
+   const ooc=oocFor && !oocFor.fresh && oocFor.idx===i;
+   if (ooc && (bo || !hong)) {
+     const now=Date.now(); retries=retries.filter(x=>now-x<120000);
+     if (retries.length<order().length && !busy) { retries.push(now); keepTamOnce=true; const note=oocFor.text; setTimeout(()=>rewriteLast(note),1500); tell('warning','Lượt viết lại theo OOC bị lỗi. '+(nx?'Đã đổi sang '+nx+', ':'')+'đang viết lại theo đúng lời dặn cũ…',{timeOut:8000}); return; }
+   }
+   tell('warning','Bản vuốt bị lỗi'+(bo?' đã bỏ, lượt GM giữ nguyên':'')+'.'+(nx?' Đã đổi sang '+nx+'.':'')+(ooc?' Lời OOC vẫn giữ; bấm OOC để thử lại.':' Vuốt để thử lại.'),{timeOut:12000});
+ }
  async function onApiErrorMessage(){
    try {
      if (!autoOn()) return;   // 1.25
@@ -1250,7 +1274,10 @@ ${parsed.dossier}
      const t=String(m.mes||''); if (!isErrText(t)) return;
      lastErrAt=i;
      // Lỗi rơi vào một bản vuốt (gen lại, viết lại theo OOC) của lượt đã có bản khác: KHÔNG xoá cả lượt, chỉ đổi model và báo.
-     if (Array.isArray(m.swipes) && m.swipes.length>1) { if (!gen.handled) { gen.handled=true; const k=errKind(0,t)||'busy'; const nx=onQuota(t,k,true); ghiLoi({ model:'', text:t.slice(0,600), via:'tin', kind:k, act: nx ? 'đổi sang '+nx+', bản vuốt lỗi để nguyên' : 'không đổi' }); } tell('warning','Lần viết lại này gặp lỗi API nên chưa có bản mới. Bản trước vẫn còn (vuốt ‹). Bấm › để thử lại.',{timeOut:12000}); return; }
+     if (Array.isArray(m.swipes) && m.swipes.length>1) {
+       let nx=null; if (!gen.handled) { gen.handled=true; const k=errKind(0,t)||'busy'; const md=curModel(c); nx=onQuota(t,k,true); ghiLoi({ model:md, text:t.slice(0,600), via:'tin', kind:k, act: nx ? 'đổi sang '+nx+', bỏ bản vuốt lỗi' : 'không đổi model, bỏ bản vuốt lỗi' }); }
+       lastErrAt=-1; await sauVuotLoi(i, nx); return;
+     }
      let gone=false;
      try { if (typeof c.deleteLastMessage==='function') { await c.deleteLastMessage(); gone=true; } } catch {}
      if (!gone) try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/del 1',{showOutput:false}); gone=true; } } catch {}
@@ -1310,6 +1337,12 @@ ${parsed.dossier}
      if (CONN_ERR.test(text)) { ghiLoi({ model:m, text, via, act:'không đổi: không kết nối được GGGateway, đổi model không giúp được' }); tell('error','Không kết nối được GGGateway. Mở GGGateway xem còn chạy không rồi gửi lại.',{timeOut:15000}); return null; }
      let k=forceKind || errKind(status, text), la='';
      if (!k) { const st=readJSON('dp_model_loila',{}), n=(st.model===m ? Number(st.n)||0 : 0)+1; writeJSON('dp_model_loila',{ model:m, n }); k = n>=2 ? 'quota' : 'busy'; la = n>=2 ? ' (lỗi lạ hai lượt liền)' : ' (lỗi lạ)'; }
+     if (gen.type==='swipe' && active) {   // 1.57: lỗi ở bản vuốt: không gửi lại kiểu thường; bỏ bản lỗi, OOC thì viết lại
+       const next=onQuota(text, k, true);
+       ghiLoi({ model:m, text, via, kind:k, act:(next ? (k==='quota' ? 'đánh dấu hết lượt hôm nay'+la+', chuyển sang '+next : 'đổi tạm sang '+next+la) : 'không còn model nào để đổi')+', bản vuốt lỗi' });
+       setTimeout(()=>{ const cc=getCtx(); sauVuotLoi(cc.chat.length-1, next); },600);
+       return next;
+     }
      const noRetry = !active || !(await prepRetry());
      const next=onQuota(text, k, noRetry);
      ghiLoi({ model:m, text, via, kind:k, act: next ? (k==='quota' ? 'đánh dấu hết lượt hôm nay'+la+', chuyển sang '+next : 'đổi tạm sang '+next+la) + (noRetry ? ', không tự gửi lại' : ', gửi lại') : 'không còn model nào để đổi' });
