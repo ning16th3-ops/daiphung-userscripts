@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.61, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.62, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.62: luật, canon tải theo đường lần trước chạy được (dp_gh_via); lượt rỗng hay bị bộ lọc chặn chỉ đổi tạm, không tính lỗi lạ; tóm tắt hiện đếm giây và bước đang làm; tin Ký ức hiện gập; bảng bấm vào tên NPC bỏ 意, 知, 在场 và dòng Biết gì, Tình trạng của hồ sơ.
 // 1.61: người chơi bấm ngừng gen thì không coi là lỗi: không đổi model, không gửi lại, không tính vào lỗi lạ.
 // 1.60: lượt GM xong lúc app nằm nền: gửi thông báo hệ thống "GM đã viết xong" (phần thông báo của Tauri); không gửi được thì khi mở lại app báo một lần.
 // 1.59: nút gợi ý số 4 "!skip" lúc nào cũng hiện (GM không cần viết dòng 4. !skip; luật TT16); câu [NHẮC] bỏ vế về dòng 4.
@@ -83,17 +84,19 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.61';
+ const SCRIPT_VER='1.62';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
  const GH_ALT='https://cdn.jsdelivr.net/gh/ning16th3-ops/daiphung-userscripts@main/tauritavern/', ghVia={};
  async function fetchGh(name, ms, ok) {
-   for (const [base,via] of [[GH_BASE,'đường chính'],[GH_ALT,'jsDelivr']]) {
+   const ways=[[GH_BASE,'đường chính'],[GH_ALT,'jsDelivr']], nho=(()=>{ try { return JSON.parse(HOST.localStorage.getItem('dp_gh_via')||'{}')||{}; } catch { return {}; } })();
+   if (nho[name]==='jsDelivr') ways.reverse();   // 1.62: thử trước đường lần trước chạy được
+   for (const [base,via] of ways) {
      const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),ms||8000);
      try {
        const r=await HOST.fetch('/proxy/'+encodeURIComponent(base+name+'?t='+Date.now()),{signal:ac.signal,cache:'no-store'});
-       if (r.ok) { let t=String(await r.text()); if (t.charCodeAt(0)===0xFEFF) t=t.slice(1); if (!ok || ok(t)) { ghVia[name]=via; return t; } console.warn('[Đại Phụng] '+name+' qua '+via+' không dùng được'); }
+       if (r.ok) { let t=String(await r.text()); if (t.charCodeAt(0)===0xFEFF) t=t.slice(1); if (!ok || ok(t)) { ghVia[name]=via; if (nho[name]!==via) { nho[name]=via; try { HOST.localStorage.setItem('dp_gh_via',JSON.stringify(nho)); } catch {} } return t; } console.warn('[Đại Phụng] '+name+' qua '+via+' không dùng được'); }
        else console.warn('[Đại Phụng] tải '+name+' qua '+via+' không được (HTTP '+r.status+')');
      } catch (e) { console.warn('[Đại Phụng] tải '+name+' qua '+via+' lỗi', e); }
      finally { clearTimeout(tm); }
@@ -363,6 +366,14 @@ ${parsed.dossier}
    throw Error('Ứng dụng không có hàm gọi AI nền (generateQuietPrompt).');
  }
  let busy=false, lastRaw='', compacting=false;
+ // 1.62: thông báo lúc tóm tắt đếm giây và ghi bước đang làm.
+ function tienTrinh(note){
+   const t0=Date.now(); let buoc='đang gửi';
+   const el=()=>{ try { const n=note && (note[0]||note); return n && n.querySelector ? (n.querySelector('.toast-message')||n) : null; } catch { return null; } };
+   const ve=()=>{ const e=el(); if (e) e.textContent='Đang tóm, đừng gửi tin cho tới khi xong… '+Math.round((Date.now()-t0)/1000)+' giây · '+buoc; };
+   const iv=setInterval(ve,1000); ve();
+   return { set:b=>{ buoc=b; ve(); }, stop:()=>clearInterval(iv) };
+ }
  async function compact() {
    if(busy) return;
    const c=getCtx();
@@ -374,20 +385,20 @@ ${parsed.dossier}
    busy=true;
    const old=c.chat.find(isPacket), version=(old && Number(old.extra.dp_version) || 0)+1;
    const mark=current(c), oldChat=c.chat.slice(), oldBackup=c.chatMetadata?.dp_backup;
-   let note;
+   let note, tt=null;
    try {
      const confirmed=await c.callGenericPopup(
        '<b>Tóm tắt ván Đại Phụng?</b><p>GM sẽ lưu và tóm toàn bộ ván (mất vài phút, có tốn token). Chat được sao lưu đầy đủ, rồi <b>toàn bộ lịch sử</b> được thay bằng gói ký ức Bản '+version+(KEEP_TURNS>0?' cùng '+KEEP_TURNS+' lượt gần nhất':', không giữ lượt cũ nào')+'. Nếu không hoàn tất, chat giữ nguyên.</p>',
        c.POPUP_TYPE.CONFIRM, null, {okButton:'Đồng ý, tóm tắt',cancelButton:'Hủy'});
      if(confirmed!==true && confirmed!==1) return;
      if(!same(mark,current(getCtx())))throw Error('Chat đã thay đổi khi xác nhận; hãy thao tác lại.');
-     note=tell('info','Đang tóm, đừng gửi tin cho tới khi xong…',{timeOut:0,extendedTimeOut:0});
+     note=tell('info','Đang tóm, đừng gửi tin cho tới khi xong…',{timeOut:0,extendedTimeOut:0}); tt=tienTrinh(note); tt.set('đang chờ AI viết');
      compacting=true; lastRaw='';
      try { lastRaw=String(await askGM(c, buildCommand(version, !!old))||''); } finally { compacting=false; }
      const parsed=parseResult(lastRaw);
      { const lv=takeLuuY(parsed.save), ld=takeLuuY(parsed.dossier); const s5=cutSec5(ld.text), ng=cutNguoiChoi(s5.text); parsed.save=cutQuanHe(lv.text); parsed.dossier=ng.text; parsed.extraHta=ng.items; parsed.extra=[...lv.items, ...ld.items, ...s5.items]; }
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi GM đang tóm; giữ nguyên lịch sử.');
-     const backupId=await backup(c,oldChat);
+     tt.set('đang dựng gói'); const backupId=await backup(c,oldChat);
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi sao lưu.');
      const kept=oldChat.slice(from).filter(m=>!isPacket(m));
      const stamp=c.humanizedDateTime ? c.humanizedDateTime() : new Date().toISOString();
@@ -398,6 +409,7 @@ ${parsed.dossier}
      const recap=stop ? { name:'Lần trước', is_user:false, is_system:true, send_date:stamp, mes:'📌 **Lần trước** (trích điểm dừng trong gói ký ức, GM không đọc tin này)\n\n'+stop,
        extra:{ type:'narrator', dp_recap:true, dp_version:version } } : null;
      c.chat.splice(0,c.chat.length,packet,...(recap?[recap]:[]),...kept);
+     tt.set('đang lưu');
      try { await saveAndVerify(c,c.chat); }
      catch(err) {
        c.chat.splice(0,c.chat.length,...oldChat);
@@ -414,7 +426,7 @@ ${parsed.dossier}
      console.error('[Đại Phụng tóm tắt]',err);
      let szNote=''; try { if (lastRaw) { const sz=await sizeOf(getCtx(),lastRaw); szNote=' (bài GM viết ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token'+(sz>0.9*SUMMARY_TOKENS?', có thể bị cắt vì chạm giới hạn':'')+')'; } } catch {}
      tell('error','Chưa dọn gì, chat còn nguyên. Lỗi: '+String(err?.message||err)+szNote,{timeOut:15000});
-   } finally { try { if(note) toastr.clear(note); } catch {} busy=false; updateCounter(); }
+   } finally { try { tt?.stop(); } catch {} try { if(note) toastr.clear(note); } catch {} busy=false; updateCounter(); }
  }
 
  // ---- Nút "Nhiệm vụ": gom các bảng nhiệm vụ GM đã in trong chat. Không gọi AI, không sửa chat. ----
@@ -703,6 +715,20 @@ ${parsed.dossier}
  }
  try { for (const ev of [tavern_events.MESSAGE_SENT, tavern_events.USER_MESSAGE_RENDERED].filter(Boolean)) eventOn(ev, ()=>{ closeGoiY(); setTimeout(closeGoiY,300); }); } catch {}
  // 1.47: bộ lọc hiển thị trong thẻ chỉ dựng 3 nút; dòng "4. !skip" còn lại thành chữ thường bên dưới khung. Script đổi dòng đó thành nút thứ 4.
+ // 1.62: tin Ký ức (gói ký ức) hiện gập thành một dòng; bấm để mở. Chỉ đổi cách hiện, nội dung trong chat giữ nguyên.
+ function gapKyUc(){
+   let n=0;
+   try {
+     const c=getCtx(); HOST.document.querySelectorAll('#chat .mes[mesid]').forEach(mes=>{
+       const i=Number(mes.getAttribute('mesid')), m=c.chat[i]; if (!isPacket(m)) return;
+       const tx=mes.querySelector('.mes_text'); if (!tx || tx.dataset.dpGap) return;
+       const det=HOST.document.createElement('details'); det.className='dp-gap-kyuc'; const sm=HOST.document.createElement('summary'); sm.textContent='📦 Gói ký ức (bấm để mở)'; sm.style.cssText='cursor:pointer;opacity:.85;';
+       det.appendChild(sm); while (tx.firstChild) det.appendChild(tx.firstChild); tx.appendChild(det); tx.dataset.dpGap='1'; n++;
+     });
+   } catch (e) { console.warn('[Đại Phụng gập ký ức]', e); }
+   return n;
+ }
+ try { for (const ev of [tavern_events.CHARACTER_MESSAGE_RENDERED, tavern_events.MESSAGE_UPDATED, tavern_events.CHAT_CHANGED, tavern_events.MESSAGE_RECEIVED].filter(Boolean)) eventOn(ev, ()=>{ setTimeout(gapKyUc,150); setTimeout(gapKyUc,600); }); setTimeout(gapKyUc,800); } catch {}
  function addSkipBtn(){
    let n=0;
    try {
@@ -1340,6 +1366,7 @@ ${parsed.dossier}
      if (!isGoogle(c)) { ghiLoi({ model:m, text, via, act:'không đổi: nguồn kết nối là '+(srcOf(c)||'không rõ')+', không phải Google hay Custom' }); return null; }
      if (CONN_ERR.test(text)) { ghiLoi({ model:m, text, via, act:'không đổi: không kết nối được GGGateway, đổi model không giúp được' }); tell('error','Không kết nối được GGGateway. Mở GGGateway xem còn chạy không rồi gửi lại.',{timeOut:15000}); return null; }
      let k=forceKind || errKind(status, text), la='';
+     if (!k && (via==='rỗng' || /bộ lọc|content_filter|SAFETY|PROHIBITED|BLOCKLIST/i.test(text))) { k='busy'; la=' (lượt rỗng hay bị chặn, không tính lỗi lạ)'; }   // 1.62
      if (!k) { const st=readJSON('dp_model_loila',{}), n=(st.model===m ? Number(st.n)||0 : 0)+1; writeJSON('dp_model_loila',{ model:m, n }); k = n>=2 ? 'quota' : 'busy'; la = n>=2 ? ' (lỗi lạ hai lượt liền)' : ' (lỗi lạ)'; }
      if (gen.type==='swipe' && active) {   // 1.57: lỗi ở bản vuốt: không gửi lại kiểu thường; bỏ bản lỗi, OOC thì viết lại
        const next=onQuota(text, k, true);
@@ -1849,17 +1876,15 @@ ${parsed.dossier}
    const dc=htaOf().filter(e=>hit.key ? e.key===hit.key : (e.npc && lowerNFC(e.npc)===lowerNFC(hit.name)));
    if (dc.length) { head('Đính chính của người chơi'); dc.forEach(e=>add('#'+e.id+' '+e.t)); }
    if (r) {
-     if (r.tc) { head('Vị trí (在场)'); add(r.tc); }
-     if (r.y) { head('Đang nghĩ (意)'); add(r.y); }
-     if (r.zhi.length) { head('Đã biết (知)'); r.zhi.forEach(z=>add('• '+z)); }
      const ns=npcNames(r), su=mem.su.filter(v=>ns.some(n=>v.includes(n))).slice(-8);
      if (su.length) { head('Việc liên quan (事)'); su.forEach(v=>add('• '+v)); }
    }
    head('Nhắc tới '+sw.count+' lần');
    if (sw.first) add('Lần đầu: '+sw.first);
    sw.last.forEach(t=>add('• '+t));
-   if (r && r.base) { head('Hồ sơ nền (gói ký ức)'); add(r.base,'white-space:pre-wrap;opacity:.9;'); }
-   if (r && !r.y && !r.zhi.length && !r.base && !sw.count) add('Chưa có gì về người này.');
+   const nen=r && r.base ? String(r.base).split('\n').filter(l=>!/^\s*[-•*]?\s*(Biết gì|Tình trạng)\s*[:：]/u.test(l)).join('\n').trim() : '';   // 1.62: bỏ phần chỉ GM được biết
+   if (nen) { head('Hồ sơ nền (gói ký ức)'); add(nen,'white-space:pre-wrap;opacity:.9;'); }
+   if (!nen && !sw.count && !dc.length) add('Chưa có gì về người này.');
    d.body.appendChild(box); khungTen=box;
  }
  function onChatTap(ev){
@@ -1911,5 +1936,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
