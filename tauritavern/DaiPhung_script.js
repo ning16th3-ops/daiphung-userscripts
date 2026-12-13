@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.64, 12/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.65, 13/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.65: bấm nút gợi ý (cả nút 4 !skip) chỉ điền chữ vào ô trả lời, thay chữ đang có, tự bật bàn phím, con trỏ ở cuối; người chơi tự gửi hoặc sửa rồi gửi.
 // 1.64: bảng tên NPC, phần hồ sơ nền chỉ giữ dòng NPC, Nhận dạng, Xưng hô, Việc đã xảy ra (bỏ Tóm lược, Tính cách và giọng, Quan hệ vì hay lẫn cảm xúc thật, ý định).
 // 1.63: bảng tên NPC bỏ "Lần đầu" và "Nhắc tới n lần" (chỉ đếm từ lần tóm tắt gần nhất nên sai); mục câu nhắc gần nhất đổi tên "Gần đây".
 // 1.62: luật, canon tải theo đường lần trước chạy được (dp_gh_via); lượt rỗng hay bị bộ lọc chặn chỉ đổi tạm, không tính lỗi lạ; tóm tắt hiện đếm giây và bước đang làm; tin Ký ức hiện gập; bảng bấm vào tên NPC bỏ 意, 知, 在场 và dòng Biết gì, Tình trạng của hồ sơ.
@@ -86,7 +87,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.64';
+ const SCRIPT_VER='1.65';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -694,7 +695,7 @@ ${parsed.dossier}
      // Gợi ý ghi lệnh bằng dấu / (vd /skip); trên app dấu / là lệnh của app nên đổi sang dấu ! như luật thẻ.
      ta.value=String(text).replace(/^\s*\//,'!'); ta.dispatchEvent(new HOST.Event('input',{bubbles:true}));
      doc.querySelectorAll('.'+GOIY_CLS).forEach(e=>e.remove()); goiYKey='';
-     (doc.querySelector('#send_but')||{click(){}}).click();
+     try { ta.focus(); const n=ta.value.length; ta.setSelectionRange(n,n); } catch {}   // 1.65: không tự gửi; bật bàn phím, con trỏ ở cuối
    }catch(e){console.warn('[Đại Phụng nút gợi ý]',e);}
  }
  try {
