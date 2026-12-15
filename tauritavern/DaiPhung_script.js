@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.68, 16/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.69, 16/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.69: bỏ canh lúc đang viết dở (đã làm xoá nhầm lượt viết xong): bộ canh chỉ canh tới chữ đầu tiên, có chữ thật rồi thì tắt hẳn. Vẫn không tính gói rỗng, vẫn canh lượt vuốt.
 // 1.68: bộ canh đếm cả lúc app nằm nền (đang chạy ngầm); chỉ bỏ quãng app bị Android cho ngủ hẳn (khoảng ngắt dài giữa hai nhịp).
 // 1.67: khối code là Bảng Nhiệm vụ hay dòng ✅ Xong / ❌ Hỏng / ⛔ Huỷ hiện thành khung chữ thường (bỏ tô màu, bỏ nút sao chép).
 // 1.66: bộ canh tính theo lúc im lặng: chỉ gói dữ liệu có chữ thật (kể cả phần suy nghĩ) mới tính là có phản ứng; đứng im quá số giây đặt sẵn, kể cả giữa chừng, thì dừng, đổi tạm model, gửi lại (bỏ phần viết dở). Canh cả lượt vuốt và lượt viết lại theo OOC.
@@ -90,7 +91,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.68';
+ const SCRIPT_VER='1.69';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1310,7 +1311,7 @@ ${parsed.dossier}
  async function sauVuotLoi(i, nx){
    if (gen.vuotXong) return; gen.vuotXong=true;
    const c=getCtx(), m=c.chat[i]; if (!m || m.is_user) return;
-   const t=String(m.mes||'').trim(), hong=!t || t==='...' || isErrText(t) || !!gen.wdStop;
+   const t=String(m.mes||'').trim(), hong=!t || t==='...' || isErrText(t);
    const bo=hong ? await boBanVuot(i) : false;
    const ooc=oocFor && !oocFor.fresh && oocFor.idx===i;
    if (ooc && (bo || !hong)) {
@@ -1373,7 +1374,7 @@ ${parsed.dossier}
    const i=c.chat.length-1, m=c.chat[i];
    if (!m || m.is_user || i<gen.startLen) return true;
    const t=String(m.mes||'').trim();
-   if (t && t!=='...' && !isErrText(t) && !gen.wdStop) return false;   // 1.66: bộ canh dừng giữa chừng thì bỏ phần viết dở
+   if (t && t!=='...' && !isErrText(t)) return false;   // 1.69: lượt đã có chữ thì không bao giờ xoá để gửi lại
    try { if (typeof c.deleteLastMessage==='function') { await c.deleteLastMessage(); return true; } } catch {}
    try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/del 1',{showOutput:false}); return true; } } catch {}
    return false;
@@ -1436,10 +1437,10 @@ ${parsed.dossier}
  }
  function wdFire(id){
    try {
-     if (gen.id!==id || gen.done || !gen.seen || gen.handled) return;
-     const c=getCtx(), giay=Math.round(wdMs()/1000), giua=!!gen.lastData; gen.wdStop=true;
+     if (gen.id!==id || gen.done || gen.alive || !gen.seen || gen.handled) return;
+     const c=getCtx(), giay=Math.round(wdMs()/1000); gen.wdStop=true;
      try { if (typeof c.stopGeneration==='function') c.stopGeneration(); else if (typeof HOST.stopAllGeneration==='function') HOST.stopAllGeneration(); else HOST.document.querySelector('#mes_stop')?.click(); } catch {}
-     setTimeout(()=>{ genError(0,(giua ? 'Đứng im '+giay+' giây giữa chừng' : 'Không có phản ứng đầu tiên sau '+giay+' giây'),'chờ','busy'); },1500);
+     setTimeout(()=>{ genError(0,'Không có phản ứng đầu tiên sau '+giay+' giây','chờ','busy'); },1500);
    } catch (e) { console.warn('[Đại Phụng chờ phản hồi]', e); }
  }
  // 1.48–1.49: khi lượt GM viết xong: rung một phát và/hoặc kêu "ting", bật tắt riêng (mặc định rung bật, ting tắt).
@@ -1485,10 +1486,9 @@ ${parsed.dossier}
  }
  // 1.55: đếm thời gian chờ chỉ khi app đang hiện; quãng ngắt dài giữa hai nhịp (app bị dừng ngầm) cũng không tính.
  function wdArm(id){
-   const buoc=()=>Math.min(1000, wdMs()); let used=0, last=Date.now(), mark=gen.lastData;
+   const buoc=()=>Math.min(1000, wdMs()); let used=0, last=Date.now();
    const tick=()=>{
-     if (gen.id!==id || gen.done || gen.handled) return;
-     if (gen.lastData!==mark) { mark=gen.lastData; used=0; last=Math.max(last, gen.lastData); }   // 1.66: có chữ mới thì đếm lại từ đầu
+     if (gen.id!==id || gen.done || gen.alive || gen.handled) return;   // 1.69: có chữ thật rồi thì thôi canh
      const now=Date.now(), d=now-last; last=now;
      if (d<=buoc()*4+1000) used+=d;   // 1.68: không còn chỉ đếm lúc app hiện; quãng ngắt dài (app ngủ hẳn) vẫn không tính
      if (used>=wdMs()) { wdFire(id); return; }
