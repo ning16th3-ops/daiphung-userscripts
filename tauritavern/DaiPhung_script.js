@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.65, 13/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.66, 15/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.66: bộ canh tính theo lúc im lặng: chỉ gói dữ liệu có chữ thật (kể cả phần suy nghĩ) mới tính là có phản ứng; đứng im quá số giây đặt sẵn, kể cả giữa chừng, thì dừng, đổi tạm model, gửi lại (bỏ phần viết dở). Canh cả lượt vuốt và lượt viết lại theo OOC.
 // 1.65: bấm nút gợi ý (cả nút 4 !skip) chỉ điền chữ vào ô trả lời, thay chữ đang có, tự bật bàn phím, con trỏ ở cuối; người chơi tự gửi hoặc sửa rồi gửi.
 // 1.64: bảng tên NPC, phần hồ sơ nền chỉ giữ dòng NPC, Nhận dạng, Xưng hô, Việc đã xảy ra (bỏ Tóm lược, Tính cách và giọng, Quan hệ vì hay lẫn cảm xúc thật, ý định).
 // 1.63: bảng tên NPC bỏ "Lần đầu" và "Nhắc tới n lần" (chỉ đếm từ lần tóm tắt gần nhất nên sai); mục câu nhắc gần nhất đổi tên "Gần đây".
@@ -87,7 +88,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.65';
+ const SCRIPT_VER='1.66';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -945,7 +946,7 @@ ${parsed.dossier}
      if (!oocFor) return; const c=getCtx(), i=oocFor.idx, m=c.chat[i];
      if (typeof id==='number' && id!==i) return;
      if (!m || m.is_user || /^\s*\[API Error\]/i.test(String(m.mes||''))) return;
-     const tt=String(m.mes||'').trim(); if (!tt || tt==='...' || gen.handled) return;   // 1.57: bản mới rỗng hay lỗi: không coi là đã viết lại
+     const tt=String(m.mes||'').trim(); if (!tt || tt==='...' || gen.handled || gen.wdStop) return;   // 1.57: bản mới rỗng hay lỗi: không coi là đã viết lại
      const sig=normTxt(m.mes).slice(0,200)+'|'+String(m.mes||'').length; if (oocFor.sig===sig || (!oocFor.fresh && String(m.mes||'')===oocFor.oldRaw)) return; oocFor.sig=sig;
      { const gid=gen.id; setTimeout(()=>{ if (gen.id===gid && !gen.handled) dropOldSwipe(getCtx(), i); },2000); }   // 1.57: chỉ bỏ bản cũ khi chắc lượt mới không lỗi
      const lines=parseChinh(m.mes), mem=buildMemory(c.chat);
@@ -1290,7 +1291,7 @@ ${parsed.dossier}
  async function sauVuotLoi(i, nx){
    if (gen.vuotXong) return; gen.vuotXong=true;
    const c=getCtx(), m=c.chat[i]; if (!m || m.is_user) return;
-   const t=String(m.mes||'').trim(), hong=!t || t==='...' || isErrText(t);
+   const t=String(m.mes||'').trim(), hong=!t || t==='...' || isErrText(t) || !!gen.wdStop;
    const bo=hong ? await boBanVuot(i) : false;
    const ooc=oocFor && !oocFor.fresh && oocFor.idx===i;
    if (ooc && (bo || !hong)) {
@@ -1353,7 +1354,7 @@ ${parsed.dossier}
    const i=c.chat.length-1, m=c.chat[i];
    if (!m || m.is_user || i<gen.startLen) return true;
    const t=String(m.mes||'').trim();
-   if (t && t!=='...' && !isErrText(t)) return false;
+   if (t && t!=='...' && !isErrText(t) && !gen.wdStop) return false;   // 1.66: bộ canh dừng giữa chừng thì bỏ phần viết dở
    try { if (typeof c.deleteLastMessage==='function') { await c.deleteLastMessage(); return true; } } catch {}
    try { if (typeof c.executeSlashCommandsWithOptions==='function') { await c.executeSlashCommandsWithOptions('/del 1',{showOutput:false}); return true; } } catch {}
    return false;
@@ -1385,6 +1386,15 @@ ${parsed.dossier}
    } catch (e) { console.warn('[Đại Phụng lỗi gen]', e); return null; }
  }
  // Đọc bản sao của luồng trả về: lỗi nằm bên trong luồng, hay luồng không có gì.
+ // 1.66: gói dữ liệu có chữ thật (lời hay phần suy nghĩ), không tính gói rỗng.
+ function coChu(o){
+   try {
+     const ch=o?.choices?.[0], d=ch?.delta||ch?.message||{};
+     for (const v of [d.content, d.reasoning, d.reasoning_content, d.thinking, ch?.text]) if (typeof v==='string' && v.trim()) return true;
+     const parts=o?.candidates?.[0]?.content?.parts; if (Array.isArray(parts) && parts.some(x=>typeof x?.text==='string' && x.text.trim())) return true;
+   } catch {}
+   return false;
+ }
  async function scanStream(res){
    try {
      const rd=res.body.getReader(), TD=HOST.TextDecoder||TextDecoder, dec=new TD(); let buf='', any=false, evErr=false;
@@ -1398,7 +1408,7 @@ ${parsed.dossier}
          const p=line.slice(5).trim(); if (!p || p==='[DONE]') continue;
          let o=null; try { o=JSON.parse(p); } catch {}
          if (evErr || (o && o.error)) { const er=o && o.error ? o.error : p; await genError(Number(er.code||er.status)||0, typeof er==='string' ? er : JSON.stringify(er), 'luồng'); try { rd.cancel(); } catch {} return; }
-         any=true; gen.alive=true;
+         any=true; if (coChu(o)) { gen.alive=true; gen.lastData=Date.now(); }
          const fr=o && (o.choices?.[0]?.finish_reason || o.candidates?.[0]?.finishReason || o.promptFeedback?.blockReason); if (fr) gen.lyDo=String(fr);
        }
      }
@@ -1407,10 +1417,10 @@ ${parsed.dossier}
  }
  function wdFire(id){
    try {
-     if (gen.id!==id || gen.done || gen.alive || !gen.seen || gen.handled) return;
-     const c=getCtx(), giay=Math.round(wdMs()/1000); gen.wdStop=true;
+     if (gen.id!==id || gen.done || !gen.seen || gen.handled) return;
+     const c=getCtx(), giay=Math.round(wdMs()/1000), giua=!!gen.lastData; gen.wdStop=true;
      try { if (typeof c.stopGeneration==='function') c.stopGeneration(); else if (typeof HOST.stopAllGeneration==='function') HOST.stopAllGeneration(); else HOST.document.querySelector('#mes_stop')?.click(); } catch {}
-     setTimeout(()=>{ genError(0,'Không có phản ứng đầu tiên sau '+giay+' giây','chờ','busy'); },1500);
+     setTimeout(()=>{ genError(0,(giua ? 'Đứng im '+giay+' giây giữa chừng' : 'Không có phản ứng đầu tiên sau '+giay+' giây'),'chờ','busy'); },1500);
    } catch (e) { console.warn('[Đại Phụng chờ phản hồi]', e); }
  }
  // 1.48–1.49: khi lượt GM viết xong: rung một phát và/hoặc kêu "ting", bật tắt riêng (mặc định rung bật, ting tắt).
@@ -1456,9 +1466,10 @@ ${parsed.dossier}
  }
  // 1.55: đếm thời gian chờ chỉ khi app đang hiện; quãng ngắt dài giữa hai nhịp (app bị dừng ngầm) cũng không tính.
  function wdArm(id){
-   const buoc=()=>Math.min(1000, wdMs()); let used=0, last=Date.now();
+   const buoc=()=>Math.min(1000, wdMs()); let used=0, last=Date.now(), mark=gen.lastData;
    const tick=()=>{
-     if (gen.id!==id || gen.done || gen.alive || gen.handled) return;
+     if (gen.id!==id || gen.done || gen.handled) return;
+     if (gen.lastData!==mark) { mark=gen.lastData; used=0; last=Math.max(last, gen.lastData); }   // 1.66: có chữ mới thì đếm lại từ đầu
      const now=Date.now(), d=now-last; last=now;
      let hien=true; try { hien=HOST.document.visibilityState!=='hidden'; } catch {}
      if (hien && d<=buoc()*4+1000) used+=d;
@@ -1470,8 +1481,8 @@ ${parsed.dossier}
  function onGenStart(type, _opts, dryRun){
    if (dryRun || type==='quiet' || type==='impersonate') return;
    const c=getCtx();
-   gen={ id:gen.id+1, type:type||'normal', t0:Date.now(), startLen:c.chat.length, seen:false, alive:false, done:false, endAt:0, handled:false };
-   if (autoOn() && isGoogle(c) && streamOn(c) && (gen.type==='normal' || gen.type==='regenerate')) wdArm(gen.id);
+   gen={ id:gen.id+1, type:type||'normal', t0:Date.now(), startLen:c.chat.length, seen:false, alive:false, done:false, endAt:0, handled:false, lastData:0, tokLen:0 };
+   if (autoOn() && isGoogle(c) && streamOn(c) && (gen.type==='normal' || gen.type==='regenerate' || gen.type==='swipe')) wdArm(gen.id);
  }
  function onGenEnd(){ if (!gen.done) { gen.done=true; gen.endAt=Date.now(); } }
  // 1.61: người chơi tự bấm ngừng (không phải bộ canh của script dừng): bỏ qua mọi lỗi của lượt đó.
@@ -1504,7 +1515,7 @@ ${parsed.dossier}
  }
  try {
    if (tavern_events.GENERATION_STARTED) eventOn(tavern_events.GENERATION_STARTED, onGenStart);
-   if (tavern_events.STREAM_TOKEN_RECEIVED) eventOn(tavern_events.STREAM_TOKEN_RECEIVED, ()=>{ gen.alive=true; });
+   if (tavern_events.STREAM_TOKEN_RECEIVED) eventOn(tavern_events.STREAM_TOKEN_RECEIVED, txt=>{ const n=String(txt||'').trim().length; if (n>(gen.tokLen||0)) { gen.tokLen=n; gen.alive=true; gen.lastData=Date.now(); } });
    for (const ev of [tavern_events.GENERATION_ENDED, tavern_events.GENERATION_STOPPED].filter(Boolean)) eventOn(ev, onGenEnd);
    if (tavern_events.GENERATION_STOPPED) eventOn(tavern_events.GENERATION_STOPPED, nguoiDung);
    if (tavern_events.MESSAGE_RECEIVED) eventOn(tavern_events.MESSAGE_RECEIVED, ()=>setTimeout(onGenReceived,100));
