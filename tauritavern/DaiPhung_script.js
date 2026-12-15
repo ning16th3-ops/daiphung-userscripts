@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.66, 15/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.67, 15/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.67: khối code là Bảng Nhiệm vụ hay dòng ✅ Xong / ❌ Hỏng / ⛔ Huỷ hiện thành khung chữ thường (bỏ tô màu, bỏ nút sao chép).
 // 1.66: bộ canh tính theo lúc im lặng: chỉ gói dữ liệu có chữ thật (kể cả phần suy nghĩ) mới tính là có phản ứng; đứng im quá số giây đặt sẵn, kể cả giữa chừng, thì dừng, đổi tạm model, gửi lại (bỏ phần viết dở). Canh cả lượt vuốt và lượt viết lại theo OOC.
 // 1.65: bấm nút gợi ý (cả nút 4 !skip) chỉ điền chữ vào ô trả lời, thay chữ đang có, tự bật bàn phím, con trỏ ở cuối; người chơi tự gửi hoặc sửa rồi gửi.
 // 1.64: bảng tên NPC, phần hồ sơ nền chỉ giữ dòng NPC, Nhận dạng, Xưng hô, Việc đã xảy ra (bỏ Tóm lược, Tính cách và giọng, Quan hệ vì hay lẫn cảm xúc thật, ý định).
@@ -88,7 +89,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.66';
+ const SCRIPT_VER='1.67';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -732,7 +733,24 @@ ${parsed.dossier}
    } catch (e) { console.warn('[Đại Phụng gập ký ức]', e); }
    return n;
  }
- try { for (const ev of [tavern_events.CHARACTER_MESSAGE_RENDERED, tavern_events.MESSAGE_UPDATED, tavern_events.CHAT_CHANGED, tavern_events.MESSAGE_RECEIVED].filter(Boolean)) eventOn(ev, ()=>{ setTimeout(gapKyUc,150); setTimeout(gapKyUc,600); }); setTimeout(gapKyUc,800); } catch {}
+ // 1.67: Bảng Nhiệm vụ và dòng kết thúc nhiệm vụ: thay khối code (bị tô màu như mã lập trình) bằng khung chữ thường.
+ const NV_RE=/📋\s*NHIỆM VỤ|^\s*(✅|❌|⛔)\s*(Xong|Hỏng|Huỷ|Hủy)\s*[:：]/mu;
+ function dongBangNV(){
+   let n=0;
+   try {
+     const doc=HOST.document;
+     doc.querySelectorAll('#chat .mes .mes_text pre').forEach(pre=>{
+       const code=pre.querySelector('code')||pre, txt=String(code.textContent||'');
+       if (!NV_RE.test(txt)) return;
+       const box=doc.createElement('div'); box.className='dp-nv-box';
+       box.style.cssText='margin:8px 0;padding:8px 12px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.05);font-family:inherit;font-size:inherit;line-height:1.5;color:inherit;';
+       txt.split('\n').map(l=>l.trim()).filter(Boolean).forEach((l,k)=>{ const d=doc.createElement('div'); d.textContent=l; if (k===0 && /📋/.test(l)) d.style.fontWeight='600'; box.appendChild(d); });
+       pre.replaceWith(box); n++;
+     });
+   } catch (e) { console.warn('[Đại Phụng khung nhiệm vụ]', e); }
+   return n;
+ }
+ try { for (const ev of [tavern_events.CHARACTER_MESSAGE_RENDERED, tavern_events.MESSAGE_UPDATED, tavern_events.CHAT_CHANGED, tavern_events.MESSAGE_RECEIVED, tavern_events.MESSAGE_SWIPED].filter(Boolean)) eventOn(ev, ()=>{ setTimeout(gapKyUc,150); setTimeout(gapKyUc,600); setTimeout(dongBangNV,150); setTimeout(dongBangNV,600); }); setTimeout(gapKyUc,800); setTimeout(dongBangNV,800); } catch {}
  function addSkipBtn(){
    let n=0;
    try {
@@ -1956,5 +1974,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
