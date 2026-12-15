@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.69, 16/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.70, 16/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.70: chạm nhanh ba lần vào lời kể GM (trong 0,6 giây, cùng một chỗ) để đọc từ đoạn đó hoặc dừng đọc (dp_cham3, mặc định bật); tự đọc khi GM viết xong (dp_tudoc, mặc định tắt); hai nút bật tắt trong bảng Model.
 // 1.69: bỏ canh lúc đang viết dở (đã làm xoá nhầm lượt viết xong): bộ canh chỉ canh tới chữ đầu tiên, có chữ thật rồi thì tắt hẳn. Vẫn không tính gói rỗng, vẫn canh lượt vuốt.
 // 1.68: bộ canh đếm cả lúc app nằm nền (đang chạy ngầm); chỉ bỏ quãng app bị Android cho ngủ hẳn (khoảng ngắt dài giữa hai nhịp).
 // 1.67: khối code là Bảng Nhiệm vụ hay dòng ✅ Xong / ❌ Hỏng / ⛔ Huỷ hiện thành khung chữ thường (bỏ tô màu, bỏ nút sao chép).
@@ -91,7 +92,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.69';
+ const SCRIPT_VER='1.70';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1445,6 +1446,7 @@ ${parsed.dossier}
  }
  // 1.48–1.49: khi lượt GM viết xong: rung một phát và/hoặc kêu "ting", bật tắt riêng (mặc định rung bật, ting tắt).
  const rungOn=()=>readJSON('dp_rung',true)!==false, tingOn=()=>readJSON('dp_ting',false)===true;
+ const cham3On=()=>readJSON('dp_cham3',true)!==false, tuDocOn=()=>readJSON('dp_tudoc',false)===true;   // 1.70
  function ting(){ const AC=HOST.AudioContext||HOST.webkitAudioContext; if (!AC) return false; const ac=HOST.__dpAC||(HOST.__dpAC=new AC()); try { ac.resume?.(); } catch {} const o=ac.createOscillator(), g=ac.createGain(), t=ac.currentTime; o.frequency.value=880; g.gain.setValueAtTime(0.15,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.25); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t+0.26); return true; }
  async function rung(){
    try { const T=HOST.__TAURI__, inv=T?.core?.invoke || HOST.__TAURI_INTERNALS__?.invoke;
@@ -1527,7 +1529,9 @@ ${parsed.dossier}
      const t=String(m.mes||'').trim();
      if (!t || t==='...') { const id=gen.id; setTimeout(()=>{ if (gen.id===id && !gen.handled && Date.now()-gen.endAt<8000) luotRong(); },800); return; }
      if (isErrText(t)) return;
-     if (gen.t0 && !gen.buzzed && !busy && Date.now()-gen.endAt<10000) { gen.buzzed=true; buzz(); if (appAn()) xongLucNen(); }
+     if (gen.t0 && !gen.buzzed && !busy && Date.now()-gen.endAt<10000) { gen.buzzed=true; buzz(); if (appAn()) xongLucNen();
+       if (tuDocOn() && !doc.on) { const gid=gen.id; setTimeout(()=>{ try { const cc=getCtx(), i=lastGmAny(cc); if (gen.id===gid && !gen.handled && !doc.on && i>=0 && speechItems(cc.chat[i].mes).length) startDoc(i,0); } catch {} },400); }   // 1.70: tự đọc; đang đọc dở thì không cắt ngang (đọc tới lượt mới tự đọc tiếp)
+     }
      const st=readJSON('dp_model_loila',{}); if (st.model && st.model===curModel(c)) writeJSON('dp_model_loila',{});
    } catch (e) { console.warn('[Đại Phụng nhận lượt]', e); }
  }
@@ -1563,10 +1567,10 @@ ${parsed.dossier}
    const c=getCtx(), het=readJSON('dp_model_het',{}), day=dayKey();
    const done=Object.entries(het).filter(([,d])=>d===day).map(([m])=>m);
    const stTxt=()=>autoOn()?'<b style="color:#7c7">BẬT</b>: mỗi lượt dùng model ưu tiên cao nhất còn lượt; hết lượt hay quá tải thì tự đổi và gửi lại.':'<b style="color:#e77">TẮT</b>: script không đổi model; lỗi hết lượt hay quá tải để nguyên cho người chơi tự xử lý.';
-   const onOff=v=>v?'<b style="color:#7c7">BẬT</b>':'<b style="color:#e77">TẮT</b>', bao=()=>'Khi có lượt GM mới: rung '+onOff(rungOn())+', tiếng ting '+onOff(tingOn());
+   const onOff=v=>v?'<b style="color:#7c7">BẬT</b>':'<b style="color:#e77">TẮT</b>', bao=()=>'Khi có lượt GM mới: rung '+onOff(rungOn())+', tiếng ting '+onOff(tingOn())+', tự đọc '+onOff(tuDocOn())+'. Chạm ba lần vào lời kể để đọc hoặc dừng: '+onOff(cham3On())+'.';
    const html='<b>Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p><p id="dp-rung-state">'+bao()+'</p><p>Chưa có phản ứng đầu tiên sau <input id="dp-wd-giay" type="number" min="10" max="900" step="5" value="'+wdGiay()+'" style="width:5em"> giây thì dừng, đổi tạm model, gửi lại (lưu ngay khi đổi số).</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, cách nhau bằng dấu phẩy. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>'+(()=>{ const L=readJSON('dp_model_loi_cuoi',null); if (!L) return '<p>Lỗi gần nhất: chưa có.</p>'; const d=new Date(L.at||0), hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+d.getDate()+'/'+(d.getMonth()+1); return '<p>Lỗi gần nhất ('+hh+(L.model?', '+esc(L.model):'')+', bắt qua '+esc(L.via||'?')+'): <i>'+esc(String(L.text||'').slice(0,240))+'</i><br>Script đã: '+esc(L.act||'?')+'.</p>'; })();
    let v;
-   try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join(', '), {okButton:'Lưu',cancelButton:'Hủy',customButtons:[{text:autoOn()?'Tắt tự đổi model':'Bật tự đổi model',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!autoOn(); writeJSON('dp_model_auto',on); if (!on) writeJSON('dp_model_tam',null); try { const el=HOST.document.getElementById('dp-auto-state'); if (el) el.innerHTML='Tự đổi model: '+stTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đổi model':'Bật tự đổi model'; } catch {} tell(on?'success':'warning','Tự đổi model: '+(on?'BẬT':'TẮT')+'.'); }},{text:rungOn()?'Tắt rung':'Bật rung',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!rungOn(); writeJSON('dp_rung',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt rung':'Bật rung'; } catch {} tell('info','Rung: '+(on?'BẬT':'TẮT')+'.'); if (on) rung(); }},{text:tingOn()?'Tắt tiếng ting':'Bật tiếng ting',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!tingOn(); writeJSON('dp_ting',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tiếng ting':'Bật tiếng ting'; } catch {} tell('info','Tiếng ting: '+(on?'BẬT':'TẮT')+'.'); if (on) { try { ting(); } catch {} } }}]}); } catch { return; }
+   try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join(', '), {okButton:'Lưu',cancelButton:'Hủy',customButtons:[{text:autoOn()?'Tắt tự đổi model':'Bật tự đổi model',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!autoOn(); writeJSON('dp_model_auto',on); if (!on) writeJSON('dp_model_tam',null); try { const el=HOST.document.getElementById('dp-auto-state'); if (el) el.innerHTML='Tự đổi model: '+stTxt(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đổi model':'Bật tự đổi model'; } catch {} tell(on?'success':'warning','Tự đổi model: '+(on?'BẬT':'TẮT')+'.'); }},{text:rungOn()?'Tắt rung':'Bật rung',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!rungOn(); writeJSON('dp_rung',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt rung':'Bật rung'; } catch {} tell('info','Rung: '+(on?'BẬT':'TẮT')+'.'); if (on) rung(); }},{text:tingOn()?'Tắt tiếng ting':'Bật tiếng ting',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!tingOn(); writeJSON('dp_ting',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tiếng ting':'Bật tiếng ting'; } catch {} tell('info','Tiếng ting: '+(on?'BẬT':'TẮT')+'.'); if (on) { try { ting(); } catch {} } }},{text:tuDocOn()?'Tắt tự đọc':'Bật tự đọc',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!tuDocOn(); writeJSON('dp_tudoc',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt tự đọc':'Bật tự đọc'; } catch {} tell('info','Tự đọc khi GM viết xong: '+(on?'BẬT':'TẮT')+'.'); }},{text:cham3On()?'Tắt chạm ba lần':'Bật chạm ba lần',result:undefined,appendAtEnd:false,action:(ev)=>{ const on=!cham3On(); writeJSON('dp_cham3',on); try { const el=HOST.document.getElementById('dp-rung-state'); if (el) el.innerHTML=bao(); if (ev?.currentTarget) ev.currentTarget.textContent=on?'Tắt chạm ba lần':'Bật chạm ba lần'; } catch {} tell('info','Chạm ba lần để đọc hoặc dừng: '+(on?'BẬT':'TẮT')+'.'); }}]}); } catch { return; }
    if (v===false || v===null || v===undefined) return;
    const list=String(v).split(/[,\n]+/).map(x=>x.trim()).filter(Boolean);
    writeJSON('dp_model_order', list.length?list:DEF_ORDER); writeJSON('dp_model_het',{});
@@ -1925,8 +1929,34 @@ ${parsed.dossier}
    if (!nen && !sw.count && !dc.length) add('Chưa có gì về người này.');
    d.body.appendChild(box); khungTen=box;
  }
+ // 1.70: chạm ba lần (cùng chỗ, trong 0,6 giây) vào lời kể GM: đang đọc thì dừng, không thì đọc từ đoạn chạm. Lần chạm 2, 3 rơi vào bảng NPC vừa mở vẫn được tính.
+ const tap3={ n:0, t0:0, x:0, y:0, at:null };
+ function chamBa(ev){
+   if (!cham3On()) return false;
+   const now=Date.now(), x=Number(ev.clientX)||0, y=Number(ev.clientY)||0;
+   const tg=ev.target, trongKhung=!!(tg && tg.closest && tg.closest('.dp-khung-ten')), vaoNut=!!(tg && tg.closest && ((tg.closest('button,a,input,textarea,select,summary') && !trongKhung) || (!trongKhung && !tg.closest('.mes_text'))));   // lần chạm 2, 3 phải rơi vào lời kể hay bảng NPC vừa mở
+   if (tap3.n>0 && !vaoNut && now-tap3.t0<=600 && Math.hypot(x-tap3.x, y-tap3.y)<=40) {
+     tap3.n++; if (tap3.n<3) return false;
+     tap3.n=0; try { ev.preventDefault(); ev.stopPropagation(); } catch {}
+     try { dongKhungTen(); } catch {}
+     if (doc.on) { stopDoc(); return true; }
+     const a=tap3.at, c=getCtx(); if (!a || !isGmMsg(c.chat[a.i])) return true;
+     const items=speechItems(c.chat[a.i].mes), tap=tapInBlock(a.block, a.caret);
+     let k=itemIndexFor(items, tap.text); if (k<0) k=itemIndexFor(items, a.block.textContent); if (k<0) k=0;
+     startDoc(a.i, k); return true;
+   }
+   tap3.n=0;
+   const t=ev.target; if (!t || !t.closest) return false;
+   if (t.closest('details,summary,button,a,input,textarea,select,.mes_buttons,.extraMesButtons,.swipe_left,.swipe_right')) return false;
+   const text=t.closest('.mes_text'), mes=t.closest('.mes[mesid]'); if (!text || !mes) return false;
+   const c=getCtx(), i=Number(mes.getAttribute('mesid')); if (!isGmMsg(c.chat[i])) return false;
+   const block=t.closest(BLOCKS) && text.contains(t.closest(BLOCKS)) ? t.closest(BLOCKS) : text;
+   tap3.n=1; tap3.t0=now; tap3.x=x; tap3.y=y; tap3.at={ i, block, caret:caretAt(x,y) };
+   return false;
+ }
  function onChatTap(ev){
    try {
+     if (chamBa(ev)) return;
      const path=typeof ev.composedPath==='function'?ev.composedPath():[ev.target];
      if (path.some(n=>n && n.classList && (n.classList.contains('dp-khung-ten')))) return;
      const t=ev.target; if (!t || !t.closest) return;
@@ -1974,5 +2004,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
