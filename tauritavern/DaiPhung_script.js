@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.67, 15/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.68, 16/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.68: bộ canh đếm cả lúc app nằm nền (đang chạy ngầm); chỉ bỏ quãng app bị Android cho ngủ hẳn (khoảng ngắt dài giữa hai nhịp).
 // 1.67: khối code là Bảng Nhiệm vụ hay dòng ✅ Xong / ❌ Hỏng / ⛔ Huỷ hiện thành khung chữ thường (bỏ tô màu, bỏ nút sao chép).
 // 1.66: bộ canh tính theo lúc im lặng: chỉ gói dữ liệu có chữ thật (kể cả phần suy nghĩ) mới tính là có phản ứng; đứng im quá số giây đặt sẵn, kể cả giữa chừng, thì dừng, đổi tạm model, gửi lại (bỏ phần viết dở). Canh cả lượt vuốt và lượt viết lại theo OOC.
 // 1.65: bấm nút gợi ý (cả nút 4 !skip) chỉ điền chữ vào ô trả lời, thay chữ đang có, tự bật bàn phím, con trỏ ở cuối; người chơi tự gửi hoặc sửa rồi gửi.
@@ -89,7 +90,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.67';
+ const SCRIPT_VER='1.68';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1489,8 +1490,7 @@ ${parsed.dossier}
      if (gen.id!==id || gen.done || gen.handled) return;
      if (gen.lastData!==mark) { mark=gen.lastData; used=0; last=Math.max(last, gen.lastData); }   // 1.66: có chữ mới thì đếm lại từ đầu
      const now=Date.now(), d=now-last; last=now;
-     let hien=true; try { hien=HOST.document.visibilityState!=='hidden'; } catch {}
-     if (hien && d<=buoc()*4+1000) used+=d;
+     if (d<=buoc()*4+1000) used+=d;   // 1.68: không còn chỉ đếm lúc app hiện; quãng ngắt dài (app ngủ hẳn) vẫn không tính
      if (used>=wdMs()) { wdFire(id); return; }
      setTimeout(tick, buoc());
    };
