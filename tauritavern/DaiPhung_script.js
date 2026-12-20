@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.71, 16/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.72, 20/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.72: nút gợi ý số 4 ghi "Tiếp" thay cho "!skip" (bấm vẫn chỉ điền vào ô trả lời); GM lỡ viết dòng "4. !skip" thì vẫn bỏ dòng đó. Nút Skip ở hàng nút dưới giữ nguyên.
 // 1.71: bảng Model: năm mục bật tắt nằm trong thân bảng, xếp dọc, mỗi dòng tên bên trái và nút BẬT/TẮT bên phải, bấm là đổi ngay; đáy bảng chỉ còn Lưu và Hủy; ô thứ tự model to hơn, mỗi dòng một model.
 // 1.70: chạm nhanh ba lần vào lời kể GM (trong 0,6 giây, cùng một chỗ) để đọc từ đoạn đó hoặc dừng đọc (dp_cham3, mặc định bật); tự đọc khi GM viết xong (dp_tudoc, mặc định tắt); hai nút bật tắt trong bảng Model.
 // 1.69: bỏ canh lúc đang viết dở (đã làm xoá nhầm lượt viết xong): bộ canh chỉ canh tới chữ đầu tiên, có chữ thật rồi thì tắt hẳn. Vẫn không tính gói rỗng, vẫn canh lượt vuốt.
@@ -93,7 +94,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.71';
+ const SCRIPT_VER='1.72';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -764,9 +765,9 @@ ${parsed.dossier}
        root.querySelectorAll('details').forEach(d=>{
          if (!isCls(d,/(^|-)dp-goiy$/) || d.dataset.dpSkip) return;
          const btns=[...d.querySelectorAll('*')].filter(e=>isCls(e,/(^|-)dp-goiy-btn$/)); if (btns.length!==3) return;
-         let sib=d.nextSibling, k=0, t='!skip';   // 1.59: luôn có nút 4; GM lỡ viết dòng "4. !skip …" thì lấy chữ đó và bỏ dòng thừa
+         let sib=d.nextSibling, k=0; const t='Tiếp';   // 1.59: luôn có nút 4; 1.72: nút 4 là "Tiếp"; GM lỡ viết dòng "4. !skip …" thì bỏ dòng thừa
          while (sib && k<4) { if (sib.nodeType===3 && !String(sib.textContent).trim()) { sib=sib.nextSibling; continue; }
-           const x=skipText(sib); if (x) { t=x; sib.remove(); break; }
+           if (skipText(sib)) { sib.remove(); break; }
            sib=sib.nextSibling; k++; }
          const b=btns[2].cloneNode(false); b.textContent=t; btns[2].parentNode.appendChild(b); d.dataset.dpSkip='1'; n++;
        });
