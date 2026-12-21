@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.72, 20/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.73, 21/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.73: thứ tự model mặc định 3.8 Flash → 3.6 Flash → Hydrogen → Argon → Neon → 3.1 Pro (ghi đè một lần); bản vuốt lỗi hoặc quá giờ chờ: bỏ bản lỗi, đổi model, tự vuốt lại (giới hạn như gửi lại thường); bộ canh tính theo giờ thật từ lúc gửi, nhịp tới sau quãng ngắt dài thì chờ thêm 3 giây.
 // 1.72: nút gợi ý số 4 ghi "Tiếp" thay cho "!skip" (bấm vẫn chỉ điền vào ô trả lời); GM lỡ viết dòng "4. !skip" thì vẫn bỏ dòng đó. Nút Skip ở hàng nút dưới giữ nguyên.
 // 1.71: bảng Model: năm mục bật tắt nằm trong thân bảng, xếp dọc, mỗi dòng tên bên trái và nút BẬT/TẮT bên phải, bấm là đổi ngay; đáy bảng chỉ còn Lưu và Hủy; ô thứ tự model to hơn, mỗi dòng một model.
 // 1.70: chạm nhanh ba lần vào lời kể GM (trong 0,6 giây, cùng một chỗ) để đọc từ đoạn đó hoặc dừng đọc (dp_cham3, mặc định bật); tự đọc khi GM viết xong (dp_tudoc, mặc định tắt); hai nút bật tắt trong bảng Model.
@@ -94,7 +95,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.72';
+ const SCRIPT_VER='1.73';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1238,11 +1239,11 @@ ${parsed.dossier}
  }
 
  // ==== 1.7: TỰ ĐỔI MODEL KHI HẾT LƯỢT ====
- const DEF_ORDER=['gemini-4-hydrogen','gemini-3.8-flash','gemini-4-argon','gemini-4-neon','gemini-3.6-flash','gemini-3.1-pro-preview'];
+ const DEF_ORDER=['gemini-3.8-flash','gemini-3.6-flash','gemini-4-hydrogen','gemini-4-argon','gemini-4-neon','gemini-3.1-pro-preview'];   // 1.73: 3.8, 3.6 lên trước
  const LS=(()=>{ try { return HOST.localStorage; } catch { return null; } })();
  const readJSON=(k,d)=>{ try { const v=LS&&LS.getItem(k); return v?JSON.parse(v):d; } catch { return d; } };
  const writeJSON=(k,v)=>{ try { LS&&LS.setItem(k,JSON.stringify(v)); } catch {} };
- try { if (readJSON('dp_model_order_v',0)!==3) { writeJSON('dp_model_order', DEF_ORDER); writeJSON('dp_model_order_v',3); } } catch {}   // 1.19: ghi đè thứ tự cũ một lần
+ try { if (readJSON('dp_model_order_v',0)!==4) { writeJSON('dp_model_order', DEF_ORDER); writeJSON('dp_model_order_v',4); } } catch {}   // 1.19: ghi đè thứ tự cũ một lần
  const autoOn=()=>readJSON('dp_model_auto',true)!==false;   // 1.25
  const order=()=>{ const o=readJSON('dp_model_order',null); return Array.isArray(o)&&o.length?o:DEF_ORDER; };
  const dayKey=()=>new Date(Date.now()-8*3600e3).toISOString().slice(0,10);   // lượt miễn phí hồi lúc nửa đêm giờ Thái Bình Dương
@@ -1310,6 +1311,13 @@ ${parsed.dossier}
    try { const b=HOST.document.querySelector('#chat .mes[mesid="'+i+'"] .swipe_left'); if (b) { b.click(); return true; } } catch {}
    return false;
  }
+ // 1.73: tự vuốt thêm một bản mới cho lượt GM cuối.
+ function vuotLai(i){
+   try { const c=getCtx(); if (i!==c.chat.length-1 || !c.chat[i] || c.chat[i].is_user) return false; } catch { return false; }
+   try { const b=HOST.document.querySelector('#chat .mes[mesid="'+i+'"] .swipe_right'); if (b) { b.click(); return true; } } catch {}
+   try { if (typeof triggerSlash==='function') { triggerSlash('/swipes-swipe'); return true; } } catch {}
+   tell('warning','Không bấm được nút vuốt; vuốt tay để thử lại.',{timeOut:8000}); return false;
+ }
  // 1.57: sau lỗi ở một bản vuốt: bỏ bản lỗi; đang viết lại theo OOC thì tự viết lại theo đúng lời OOC (đã đổi model), không thì báo.
  async function sauVuotLoi(i, nx){
    if (gen.vuotXong) return; gen.vuotXong=true;
@@ -1320,6 +1328,10 @@ ${parsed.dossier}
    if (ooc && (bo || !hong)) {
      const now=Date.now(); retries=retries.filter(x=>now-x<120000);
      if (retries.length<order().length && !busy) { retries.push(now); keepTamOnce=true; const note=oocFor.text; setTimeout(()=>rewriteLast(note),1500); tell('warning','Lượt viết lại theo OOC bị lỗi. '+(nx?'Đã đổi sang '+nx+', ':'')+'đang viết lại theo đúng lời dặn cũ…',{timeOut:8000}); return; }
+   }
+   if (!ooc && nx && (bo || !hong)) {   // 1.73: bản vuốt lỗi: đổi model rồi tự vuốt lại
+     const now=Date.now(); retries=retries.filter(x=>now-x<120000);
+     if (retries.length<order().length && !busy) { retries.push(now); keepTamOnce=true; setTimeout(()=>vuotLai(i),1500); tell('warning','Bản vuốt bị lỗi'+(bo?', đã bỏ':'')+'. Đã đổi sang '+nx+', đang vuốt lại…',{timeOut:8000}); return; }
    }
    tell('warning','Bản vuốt bị lỗi'+(bo?' đã bỏ, lượt GM giữ nguyên':'')+'.'+(nx?' Đã đổi sang '+nx+'.':'')+(ooc?' Lời OOC vẫn giữ; bấm OOC để thử lại.':' Vuốt để thử lại.'),{timeOut:12000});
  }
@@ -1488,14 +1500,13 @@ ${parsed.dossier}
    if (tingOn()) { let ok=false; try { ok=ting(); } catch {} if (ok) out.push('ting'); }
    return out.join('+');
  }
- // 1.55: đếm thời gian chờ chỉ khi app đang hiện; quãng ngắt dài giữa hai nhịp (app bị dừng ngầm) cũng không tính.
+ // 1.73: tính theo giờ thật từ lúc gửi (Android giãn nhịp hẹn giờ khi nằm nền); nhịp tới sau quãng ngắt dài thì chờ thêm 3 giây (một lần) cho chữ dồn về rồi mới xét.
  function wdArm(id){
-   const buoc=()=>Math.min(1000, wdMs()); let used=0, last=Date.now();
+   const buoc=()=>Math.min(1000, wdMs()), t0=Date.now(); let last=t0, cho=0;
    const tick=()=>{
      if (gen.id!==id || gen.done || gen.alive || gen.handled) return;   // 1.69: có chữ thật rồi thì thôi canh
-     const now=Date.now(), d=now-last; last=now;
-     if (d<=buoc()*4+1000) used+=d;   // 1.68: không còn chỉ đếm lúc app hiện; quãng ngắt dài (app ngủ hẳn) vẫn không tính
-     if (used>=wdMs()) { wdFire(id); return; }
+     const now=Date.now(); if (now-last>buoc()*4+1000 && !cho) cho=now+3000; last=now;   // chỉ chờ một lần, để nhịp giãn ~1 phút lúc nằm nền không hoãn mãi
+     if (now-t0>=wdMs() && now>=cho) { wdFire(id); return; }
      setTimeout(tick, buoc());
    };
    setTimeout(tick, buoc());
@@ -2022,5 +2033,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
