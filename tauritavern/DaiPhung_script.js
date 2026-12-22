@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.73, 21/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.74, 22/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.74: bản vuốt lỗi chỉ tự vuốt lại (và tự viết lại theo OOC) khi bản lỗi đã xoá được thật; không xoá được (chỉ lùi về bản trước) thì báo như trước 1.73, vì tự vuốt lúc đó sẽ quay lại đúng bản lỗi. Tự vuốt cũng thôi khi đang không ở bản vuốt cuối.
 // 1.73: thứ tự model mặc định 3.8 Flash → 3.6 Flash → Hydrogen → Argon → Neon → 3.1 Pro (ghi đè một lần); bản vuốt lỗi hoặc quá giờ chờ: bỏ bản lỗi, đổi model, tự vuốt lại (giới hạn như gửi lại thường); bộ canh tính theo giờ thật từ lúc gửi, nhịp tới sau quãng ngắt dài thì chờ thêm 3 giây.
 // 1.72: nút gợi ý số 4 ghi "Tiếp" thay cho "!skip" (bấm vẫn chỉ điền vào ô trả lời); GM lỡ viết dòng "4. !skip" thì vẫn bỏ dòng đó. Nút Skip ở hàng nút dưới giữ nguyên.
 // 1.71: bảng Model: năm mục bật tắt nằm trong thân bảng, xếp dọc, mỗi dòng tên bên trái và nút BẬT/TẮT bên phải, bấm là đổi ngay; đáy bảng chỉ còn Lưu và Hủy; ô thứ tự model to hơn, mỗi dòng một model.
@@ -95,7 +96,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.73';
+ const SCRIPT_VER='1.74';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1313,7 +1314,9 @@ ${parsed.dossier}
  }
  // 1.73: tự vuốt thêm một bản mới cho lượt GM cuối.
  function vuotLai(i){
-   try { const c=getCtx(); if (i!==c.chat.length-1 || !c.chat[i] || c.chat[i].is_user) return false; } catch { return false; }
+   try { const c=getCtx(), m=c.chat[i]; if (i!==c.chat.length-1 || !m || m.is_user) return false;
+     if (Array.isArray(m.swipes) && Number.isInteger(m.swipe_id) && m.swipe_id<m.swipes.length-1) { tell('warning','Đang không ở bản vuốt cuối nên không tự vuốt; vuốt tay để thử lại.',{timeOut:8000}); return false; }   // 1.74
+   } catch { return false; }
    try { const b=HOST.document.querySelector('#chat .mes[mesid="'+i+'"] .swipe_right'); if (b) { b.click(); return true; } } catch {}
    try { if (typeof triggerSlash==='function') { triggerSlash('/swipes-swipe'); return true; } } catch {}
    tell('warning','Không bấm được nút vuốt; vuốt tay để thử lại.',{timeOut:8000}); return false;
@@ -1323,13 +1326,15 @@ ${parsed.dossier}
    if (gen.vuotXong) return; gen.vuotXong=true;
    const c=getCtx(), m=c.chat[i]; if (!m || m.is_user) return;
    const t=String(m.mes||'').trim(), hong=!t || t==='...' || isErrText(t);
+   const n0=Array.isArray(m.swipes) ? m.swipes.length : 0;
    const bo=hong ? await boBanVuot(i) : false;
+   const mat=!hong || (getCtx().chat[i]?.swipes||[]).length<n0;   // 1.74: bản lỗi đã mất thật; chỉ lùi về bản trước (không xoá được) thì không tự vuốt, kẻo quay lại đúng bản lỗi
    const ooc=oocFor && !oocFor.fresh && oocFor.idx===i;
-   if (ooc && (bo || !hong)) {
+   if (ooc && mat) {
      const now=Date.now(); retries=retries.filter(x=>now-x<120000);
      if (retries.length<order().length && !busy) { retries.push(now); keepTamOnce=true; const note=oocFor.text; setTimeout(()=>rewriteLast(note),1500); tell('warning','Lượt viết lại theo OOC bị lỗi. '+(nx?'Đã đổi sang '+nx+', ':'')+'đang viết lại theo đúng lời dặn cũ…',{timeOut:8000}); return; }
    }
-   if (!ooc && nx && (bo || !hong)) {   // 1.73: bản vuốt lỗi: đổi model rồi tự vuốt lại
+   if (!ooc && nx && mat) {   // 1.73: bản vuốt lỗi: đổi model rồi tự vuốt lại
      const now=Date.now(); retries=retries.filter(x=>now-x<120000);
      if (retries.length<order().length && !busy) { retries.push(now); keepTamOnce=true; setTimeout(()=>vuotLai(i),1500); tell('warning','Bản vuốt bị lỗi'+(bo?', đã bỏ':'')+'. Đã đổi sang '+nx+', đang vuốt lại…',{timeOut:8000}); return; }
    }
