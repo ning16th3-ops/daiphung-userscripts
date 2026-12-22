@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.74, 22/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.75, 22/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.75: thứ tự model mặc định Helium → Hydrogen → 3.8 Flash → 3.6 Flash → Neon → Argon → 3.1 Pro (thêm gemini-helium; ghi đè thứ tự đang lưu một lần).
 // 1.74: bản vuốt lỗi chỉ tự vuốt lại (và tự viết lại theo OOC) khi bản lỗi đã xoá được thật; không xoá được (chỉ lùi về bản trước) thì báo như trước 1.73, vì tự vuốt lúc đó sẽ quay lại đúng bản lỗi. Tự vuốt cũng thôi khi đang không ở bản vuốt cuối.
 // 1.73: thứ tự model mặc định 3.8 Flash → 3.6 Flash → Hydrogen → Argon → Neon → 3.1 Pro (ghi đè một lần); bản vuốt lỗi hoặc quá giờ chờ: bỏ bản lỗi, đổi model, tự vuốt lại (giới hạn như gửi lại thường); bộ canh tính theo giờ thật từ lúc gửi, nhịp tới sau quãng ngắt dài thì chờ thêm 3 giây.
 // 1.72: nút gợi ý số 4 ghi "Tiếp" thay cho "!skip" (bấm vẫn chỉ điền vào ô trả lời); GM lỡ viết dòng "4. !skip" thì vẫn bỏ dòng đó. Nút Skip ở hàng nút dưới giữ nguyên.
@@ -96,7 +97,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.74';
+ const SCRIPT_VER='1.75';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1240,11 +1241,11 @@ ${parsed.dossier}
  }
 
  // ==== 1.7: TỰ ĐỔI MODEL KHI HẾT LƯỢT ====
- const DEF_ORDER=['gemini-3.8-flash','gemini-3.6-flash','gemini-4-hydrogen','gemini-4-argon','gemini-4-neon','gemini-3.1-pro-preview'];   // 1.73: 3.8, 3.6 lên trước
+ const DEF_ORDER=['gemini-helium','gemini-4-hydrogen','gemini-3.8-flash','gemini-3.6-flash','gemini-4-neon','gemini-4-argon','gemini-3.1-pro-preview'];   // 1.75: thêm Helium; Helium, Hydrogen lên trước; Neon trước Argon
  const LS=(()=>{ try { return HOST.localStorage; } catch { return null; } })();
  const readJSON=(k,d)=>{ try { const v=LS&&LS.getItem(k); return v?JSON.parse(v):d; } catch { return d; } };
  const writeJSON=(k,v)=>{ try { LS&&LS.setItem(k,JSON.stringify(v)); } catch {} };
- try { if (readJSON('dp_model_order_v',0)!==4) { writeJSON('dp_model_order', DEF_ORDER); writeJSON('dp_model_order_v',4); } } catch {}   // 1.19: ghi đè thứ tự cũ một lần
+ try { if (readJSON('dp_model_order_v',0)!==5) { writeJSON('dp_model_order', DEF_ORDER); writeJSON('dp_model_order_v',5); } } catch {}   // 1.19: ghi đè thứ tự cũ một lần
  const autoOn=()=>readJSON('dp_model_auto',true)!==false;   // 1.25
  const order=()=>{ const o=readJSON('dp_model_order',null); return Array.isArray(o)&&o.length?o:DEF_ORDER; };
  const dayKey=()=>new Date(Date.now()-8*3600e3).toISOString().slice(0,10);   // lượt miễn phí hồi lúc nửa đêm giờ Thái Bình Dương
