@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.77, 24/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.78, 25/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.78: câu [NHẮC] gợi ý thêm "chỉ một việc, không ghép hai việc" (luật TT32); hướng gợi ý GM ghép kiểu "…, hoặc …" thì script tách thành hai nút.
 // 1.77: bảng Model thêm ô "Tốc độ đọc" (0,5–3, dp_doc_toc; chưa đặt thì theo cài đặt TTS của app như cũ); khi đọc bỏ dấu ngoặc kép, "..." và "…" thành nhịp ngắt, để giọng không đọc "ngoặc kép chấm chấm chấm".
 // 1.76: bảng Nhiệm vụ (nút Nhiệm vụ) hiện thêm dòng "✔ Xong khi" GM in ngay dưới dòng thưởng (luật TT25).
 // 1.75: thứ tự model mặc định Helium → Hydrogen → 3.8 Flash → 3.6 Flash → Neon → Argon → 3.1 Pro (thêm gemini-helium; ghi đè thứ tự đang lưu một lần).
@@ -99,7 +100,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.77';
+ const SCRIPT_VER='1.78';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -545,7 +546,7 @@ ${parsed.dossier}
      applyTail(data);
    } catch (err) { console.warn('[Đại Phụng số gieo]', err); }
  }
- const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng ngắn gọn, đơn giản, một việc cụ thể.';
+ const GOIY_NHAC='[NHẮC] 💡 Gợi ý: 3 hướng khác hẳn nhau, mỗi hướng ngắn gọn, đơn giản, chỉ một việc, không ghép hai việc.';
  let counter, fixed={key:null,tokens:0};
  function ensureCounter(){
    try{
@@ -770,11 +771,20 @@ ${parsed.dossier}
        root.querySelectorAll('details').forEach(d=>{
          if (!isCls(d,/(^|-)dp-goiy$/) || d.dataset.dpSkip) return;
          const btns=[...d.querySelectorAll('*')].filter(e=>isCls(e,/(^|-)dp-goiy-btn$/)); if (btns.length!==3) return;
+         // 1.78: hướng nào GM ghép hai việc kiểu "…, hoặc …" thì tách thành hai nút (chỉ khi "hoặc" đứng sau dấu phẩy/chấm phẩy, để nửa sau vẫn là câu đủ nghĩa).
+         for (const b0 of btns) { try {
+           const full=String(b0.textContent||'').replace(/\s+/g,' ').trim(), parts=full.split(/\s*[,;]\s*hoặc\s+/iu).map(x=>x.trim()).filter(Boolean);
+           if (parts.length<2 || parts.some(x=>x.length<8)) continue;
+           const cham=/[.!?…]$/u.test(full) ? (full.match(/[.!?…]+$/u)||['.'])[0] : '';
+           const fix=(x,i)=>{ let y=x.replace(/[.!?…,;]+$/u,''); if (i>0) y=y.charAt(0).toLocaleUpperCase('vi')+y.slice(1); return y+cham; };
+           b0.textContent=fix(parts[0],0); let sau=b0;
+           parts.slice(1).forEach((x,i)=>{ const nb=b0.cloneNode(false); nb.textContent=fix(x,i+1); sau.parentNode.insertBefore(nb, sau.nextSibling); sau=nb; });
+         } catch {} }
          let sib=d.nextSibling, k=0; const t='Tiếp';   // 1.59: luôn có nút 4; 1.72: nút 4 là "Tiếp"; GM lỡ viết dòng "4. !skip …" thì bỏ dòng thừa
          while (sib && k<4) { if (sib.nodeType===3 && !String(sib.textContent).trim()) { sib=sib.nextSibling; continue; }
            if (skipText(sib)) { sib.remove(); break; }
            sib=sib.nextSibling; k++; }
-         const b=btns[2].cloneNode(false); b.textContent=t; btns[2].parentNode.appendChild(b); d.dataset.dpSkip='1'; n++;
+         const b=btns[2].cloneNode(false); b.textContent=t; btns[2].parentNode.appendChild(b); d.dataset.dpSkip='1'; n++;   // appendChild: nút Tiếp luôn nằm cuối, sau cả nút vừa tách
        });
        root.querySelectorAll('*').forEach(e=>{ if(e.shadowRoot) walk(e.shadowRoot); }); };
      walk(HOST.document);
