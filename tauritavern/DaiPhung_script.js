@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.75, 22/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.76, 24/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.76: bảng Nhiệm vụ (nút Nhiệm vụ) hiện thêm dòng "✔ Xong khi" GM in ngay dưới dòng thưởng (luật TT25).
 // 1.75: thứ tự model mặc định Helium → Hydrogen → 3.8 Flash → 3.6 Flash → Neon → Argon → 3.1 Pro (thêm gemini-helium; ghi đè thứ tự đang lưu một lần).
 // 1.74: bản vuốt lỗi chỉ tự vuốt lại (và tự viết lại theo OOC) khi bản lỗi đã xoá được thật; không xoá được (chỉ lùi về bản trước) thì báo như trước 1.73, vì tự vuốt lúc đó sẽ quay lại đúng bản lỗi. Tự vuốt cũng thôi khi đang không ở bản vuốt cuối.
 // 1.73: thứ tự model mặc định 3.8 Flash → 3.6 Flash → Hydrogen → Argon → Neon → 3.1 Pro (ghi đè một lần); bản vuốt lỗi hoặc quá giờ chờ: bỏ bản lỗi, đổi model, tự vuốt lại (giới hạn như gửi lại thường); bộ canh tính theo giờ thật từ lúc gửi, nhịp tới sau quãng ngắt dài thì chờ thêm 3 giây.
@@ -97,7 +98,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.75';
+ const SCRIPT_VER='1.76';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -447,7 +448,7 @@ ${parsed.dossier}
  const tidy = s => String(s||'').replace(/[*_`]+/g,'').replace(/\s+/g,' ').trim();
  const normGoal = s => tidy(s).replace(/^[▸⭐\s:：-]+/u,'').replace(/[\s.。]+$/u,'').toLowerCase();
  const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
- const QUEST_RE = /(?:📋\s*NHIỆM VỤ[:：]?\s*(?:▸\s*)?|▸\s*)([^▸📍]*?)\s*📍([^▸⏰]*)⏰([^▸🎁]*)🎁([^\n]*)/gu;
+ const QUEST_RE = /(?:📋\s*NHIỆM VỤ[:：]?\s*(?:▸\s*)?|▸\s*)([^▸📍]*?)\s*📍([^▸⏰]*)⏰([^▸🎁]*)🎁([^\n]*)(?:\n[ \t]*[✔☑✅]\uFE0F?[ \t]*Xong khi[ \t]*[:：][ \t]*([^\n]*))?/gu;   // 1.76: dòng "✔ Xong khi" ngay dưới dòng thưởng
  const CLOSE_RE = /(✅|❌|⛔)\s*(Xong|Hỏng|Huỷ|Hủy)\s*[:：]\s*([\s\S]*?)(?=\n\s*\n|\n\s*(?:✅|❌|⛔|📋|▸|\[)|$)/gu;
  const STATUS_RE = /\[\s*☯(?:[\s\S]*?🔄\s*\d+\s*\]|[^\]]*\])/gu;
  function readQuests(chat) {
@@ -468,7 +469,7 @@ ${parsed.dossier}
        if (k >= 0) open.splice(k,1); else loose.push(c[1] + ' ' + c[2] + ': ' + tidy(c[3]));
      }
      for (const q of text.matchAll(QUEST_RE)) {
-       const item = { goal: tidy(q[1]), place: tidy(q[2]), time: tidy(q[3].replace(/\([^)]*\)/g,'')), reward: tidy(q[4]), turn };
+       const item = { goal: tidy(q[1]), place: tidy(q[2]), time: tidy(q[3].replace(/\([^)]*\)/g,'')), reward: tidy(q[4]), done: tidy(q[5]||''), turn };
        item.key = normGoal(item.goal); if (!item.key) continue;
        const k = open.findIndex(o => o.key === item.key);
        if (k >= 0) open[k] = item; else open.push(item);
@@ -481,7 +482,7 @@ ${parsed.dossier}
    const out = ['<div style="text-align:left;line-height:1.5"><b>Nhiệm vụ đang mở</b>'];
    const now = [r.now.time && '⏳ ' + r.now.time, r.now.day && '📖 ' + r.now.day, r.now.turn && 'lượt ' + r.now.turn].filter(Boolean).join(' · ');
    if (now) out.push('<p>Hiện tại: ' + esc(now) + '</p>');
-   for (const q of r.open) out.push('<p>▸ ' + esc(q.goal) + '<br>📍 ' + esc(q.place) + '<br>⏰ ' + esc(q.time) + '<br>🎁 ' + esc(q.reward) + (q.turn ? '<br><small>(GM in ở lượt ' + esc(q.turn) + ')</small>' : '') + '</p>');
+   for (const q of r.open) out.push('<p>▸ ' + esc(q.goal) + '<br>📍 ' + esc(q.place) + '<br>⏰ ' + esc(q.time) + '<br>🎁 ' + esc(q.reward) + (q.done ? '<br>✔ Xong khi: ' + esc(q.done) : '') + (q.turn ? '<br><small>(GM in ở lượt ' + esc(q.turn) + ')</small>' : '') + '</p>');
    if (r.packetLine) out.push('<p><b>Trong gói ký ức (lúc tóm tắt):</b><br>' + esc(r.packetLine) + '</p>');
    if (r.loose.length) out.push('<p><b>Đã đóng sau đó:</b><br>' + r.loose.map(esc).join('<br>') + '</p>');
    if (!r.open.length && !r.packetLine) out.push('<p>Chưa thấy bảng nhiệm vụ nào trong chat.</p>');
