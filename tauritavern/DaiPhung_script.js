@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.78, 25/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.79, 26/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.79: dòng ✔ của Bảng Nhiệm vụ (điều kiện xong/hỏng, GM viết chữ Hán, luật TT34) bị xoá khỏi khung nhiệm vụ trong lượt GM và không hiện ở bảng nút Nhiệm vụ; lúc tóm tắt SAVE BLOCK giữ nguyên văn dòng ✔ của nhiệm vụ đang mở.
 // 1.78: câu [NHẮC] gợi ý thêm "chỉ một việc, không ghép hai việc" (luật TT32); hướng gợi ý GM ghép kiểu "…, hoặc …" thì script tách thành hai nút.
 // 1.77: bảng Model thêm ô "Tốc độ đọc" (0,5–3, dp_doc_toc; chưa đặt thì theo cài đặt TTS của app như cũ); khi đọc bỏ dấu ngoặc kép, "..." và "…" thành nhịp ngắt, để giọng không đọc "ngoặc kép chấm chấm chấm".
 // 1.76: bảng Nhiệm vụ (nút Nhiệm vụ) hiện thêm dòng "✔ Xong khi" GM in ngay dưới dòng thưởng (luật TT25).
@@ -100,7 +101,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.78';
+ const SCRIPT_VER='1.79';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -228,7 +229,7 @@ Dòng có [tên NPC] ở mục Hồ sơ Hứa Thất An của sổ trí nhớ l�
 Danh sách ĐẦY ĐỦ sau khi gộp; công cụ sẽ THAY danh sách cũ bằng đúng các dòng này. Nguồn: mục Hồ sơ Hứa Thất An trong sổ trí nhớ, cộng mọi lời dặn ngoài vai (cách chơi, cách viết, luật riêng của ván, giá cả đã đặt), thói quen đã giao (việc Hứa Thất An làm đều đặn theo lời người chơi), điều người chơi đã sửa không gắn với NPC nào, và sự thật về Hứa Thất An (nhận dạng; cách hành xử; kiến thức thế giới cũ đã đem ra dùng; tu vi đang cho người ngoài thấy) còn rải trong gói ký ức cũ và lịch sử. Dòng có [tên NPC] thì đã vào hồ sơ NPC, không ghi lại ở đây. Mỗi điều một dòng, một câu ngắn, viết tiếng Việt; các dòng trùng ý gộp thành MỘT dòng; bỏ điều đã hết hiệu lực. Không có thì ghi: không
 
 === SAVE BLOCK NGUYÊN VĂN ===
-SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở, Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Riêng ba dòng sau: dòng Quan hệ BỎ, không ghi (danh sách NPC đã ở khối HỒ SƠ NPC); dòng Cảnh hiện tại chỉ ghi nơi chốn và những ai đang có mặt (diễn biến đang dở ghi ở Điểm dừng của mục [4.]); dòng Lưu ý ngoài vai và thói quen đã giao ghi đúng chữ: (công cụ giữ ở sổ trí nhớ, mục Hồ sơ Hứa Thất An).
+SAVE BLOCK đầy đủ tại đúng thời điểm này, theo đúng mẫu SAVE BLOCK của gói ký ức đang có (dòng tiêu đề có chữ BẢNG TRẠNG THÁI): giữ đúng số liệu, vật phẩm, thời gian, trạng thái, không tự tiến diễn truyện. Ghi đủ mọi dòng của mẫu, kể cả ô 📖 (ngày D, ngày mốc cuối, tên gói canon), Nhiệm vụ đang mở (kèm nguyên văn dòng ✔ 成…｜败… của nó nếu có), Tạo Hóa Đan và 【GM笔记】 bản mới nhất. Riêng ba dòng sau: dòng Quan hệ BỎ, không ghi (danh sách NPC đã ở khối HỒ SƠ NPC); dòng Cảnh hiện tại chỉ ghi nơi chốn và những ai đang có mặt (diễn biến đang dở ghi ở Điểm dừng của mục [4.]); dòng Lưu ý ngoài vai và thói quen đã giao ghi đúng chữ: (công cụ giữ ở sổ trí nhớ, mục Hồ sơ Hứa Thất An).
 
 === HỒ SƠ CHUYỂN SINH ===
 Hồ sơ lũy kế, Bản ${version}. ${hasOld ? 'Gộp hồ sơ cũ ở đầu chat với mọi diễn biến sau nó; bản mới thay hoàn toàn bản cũ, dữ kiện cũ chỉ bỏ khi đã bị thay thế hoặc đã khép lại không còn hậu quả.' : 'Lập từ toàn bộ lịch sử ván.'}
@@ -450,7 +451,7 @@ ${parsed.dossier}
  const tidy = s => String(s||'').replace(/[*_`]+/g,'').replace(/\s+/g,' ').trim();
  const normGoal = s => tidy(s).replace(/^[▸⭐\s:：-]+/u,'').replace(/[\s.。]+$/u,'').toLowerCase();
  const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
- const QUEST_RE = /(?:📋\s*NHIỆM VỤ[:：]?\s*(?:▸\s*)?|▸\s*)([^▸📍]*?)\s*📍([^▸⏰]*)⏰([^▸🎁]*)🎁([^\n]*)(?:\n[ \t]*[✔☑✅]\uFE0F?[ \t]*Xong khi[ \t]*[:：][ \t]*([^\n]*))?/gu;   // 1.76: dòng "✔ Xong khi" ngay dưới dòng thưởng
+ const QUEST_RE = /(?:📋\s*NHIỆM VỤ[:：]?\s*(?:▸\s*)?|▸\s*)([^▸📍]*?)\s*📍([^▸⏰]*)⏰([^▸🎁]*)🎁([^\n]*)(?:\n[ \t]*(?:[✔☑]\uFE0F?|✅(?=[ \t]*(?:Xong khi|成)))[ \t]*([^\n]*))?/gu;   // 1.76: dòng ✔ ngay dưới dòng thưởng; 1.79: dòng ✔ là điều kiện xong/hỏng GM viết chữ Hán (luật TT34), không hiện cho người chơi
  const CLOSE_RE = /(✅|❌|⛔)\s*(Xong|Hỏng|Huỷ|Hủy)\s*[:：]\s*([\s\S]*?)(?=\n\s*\n|\n\s*(?:✅|❌|⛔|📋|▸|\[)|$)/gu;
  const STATUS_RE = /\[\s*☯(?:[\s\S]*?🔄\s*\d+\s*\]|[^\]]*\])/gu;
  function readQuests(chat) {
@@ -484,7 +485,7 @@ ${parsed.dossier}
    const out = ['<div style="text-align:left;line-height:1.5"><b>Nhiệm vụ đang mở</b>'];
    const now = [r.now.time && '⏳ ' + r.now.time, r.now.day && '📖 ' + r.now.day, r.now.turn && 'lượt ' + r.now.turn].filter(Boolean).join(' · ');
    if (now) out.push('<p>Hiện tại: ' + esc(now) + '</p>');
-   for (const q of r.open) out.push('<p>▸ ' + esc(q.goal) + '<br>📍 ' + esc(q.place) + '<br>⏰ ' + esc(q.time) + '<br>🎁 ' + esc(q.reward) + (q.done ? '<br>✔ Xong khi: ' + esc(q.done) : '') + (q.turn ? '<br><small>(GM in ở lượt ' + esc(q.turn) + ')</small>' : '') + '</p>');
+   for (const q of r.open) out.push('<p>▸ ' + esc(q.goal) + '<br>📍 ' + esc(q.place) + '<br>⏰ ' + esc(q.time) + '<br>🎁 ' + esc(q.reward) + (q.turn ? '<br><small>(GM in ở lượt ' + esc(q.turn) + ')</small>' : '') + '</p>');
    if (r.packetLine) out.push('<p><b>Trong gói ký ức (lúc tóm tắt):</b><br>' + esc(r.packetLine) + '</p>');
    if (r.loose.length) out.push('<p><b>Đã đóng sau đó:</b><br>' + r.loose.map(esc).join('<br>') + '</p>');
    if (!r.open.length && !r.packetLine) out.push('<p>Chưa thấy bảng nhiệm vụ nào trong chat.</p>');
@@ -745,6 +746,7 @@ ${parsed.dossier}
    return n;
  }
  // 1.67: Bảng Nhiệm vụ và dòng kết thúc nhiệm vụ: thay khối code (bị tô màu như mã lập trình) bằng khung chữ thường.
+ const NV_AN_RE=/^(?:[✔☑]\uFE0F?|✅\s*(?:Xong khi|成))/u;   // 1.79: dòng điều kiện xong, ẩn khỏi khung nhiệm vụ
  const NV_RE=/📋\s*NHIỆM VỤ|^\s*(✅|❌|⛔)\s*(Xong|Hỏng|Huỷ|Hủy)\s*[:：]/mu;
  function dongBangNV(){
    let n=0;
@@ -755,7 +757,7 @@ ${parsed.dossier}
        if (!NV_RE.test(txt)) return;
        const box=doc.createElement('div'); box.className='dp-nv-box';
        box.style.cssText='margin:8px 0;padding:8px 12px;border:1px solid rgba(255,255,255,.18);border-radius:8px;background:rgba(255,255,255,.05);font-family:inherit;font-size:inherit;line-height:1.5;color:inherit;';
-       txt.split('\n').map(l=>l.trim()).filter(Boolean).forEach((l,k)=>{ const d=doc.createElement('div'); d.textContent=l; if (k===0 && /📋/.test(l)) d.style.fontWeight='600'; box.appendChild(d); });
+       txt.split('\n').map(l=>l.trim()).filter(l=>l && !NV_AN_RE.test(l)).forEach((l,k)=>{ const d=doc.createElement('div'); d.textContent=l; if (k===0 && /📋/.test(l)) d.style.fontWeight='600'; box.appendChild(d); });
        pre.replaceWith(box); n++;
      });
    } catch (e) { console.warn('[Đại Phụng khung nhiệm vụ]', e); }
