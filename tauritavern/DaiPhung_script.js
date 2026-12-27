@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.80, 27/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.81, 28/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.81: lệnh tóm tắt cho ghi kỹ hơn ở hai chỗ: mỗi mốc của Dòng thời gian là một đoạn (ai làm gì, vì sao, diễn biến chính, hậu quả còn lại); dòng Việc đã xảy ra của NPC ghi thêm diễn ra thế nào và hai bên đã nói gì đáng nhớ.
 // 1.80: mốc Tóm tắt 300k → 800k (model đang dùng đều có cửa sổ 1.048.576 token; còn dư chỗ cho bài tóm 64k và phần suy nghĩ); ô Context của app nên từ 820k. Bài tóm bị cắt vì quá dài thì script tự gọi GM viết tiếp từ phần dang dở rồi ghép lại (tối đa 4 lần viết); lệnh tóm tắt thêm dòng kết "=== HẾT GÓI ===" để biết bài không bị cắt; vẫn chưa xong thì không dọn, chat giữ nguyên.
 // 1.79: dòng ✔ của Bảng Nhiệm vụ (điều kiện xong/hỏng, GM viết chữ Hán, luật TT34) bị xoá khỏi khung nhiệm vụ trong lượt GM và không hiện ở bảng nút Nhiệm vụ; lúc tóm tắt SAVE BLOCK giữ nguyên văn dòng ✔ của nhiệm vụ đang mở.
 // 1.78: câu [NHẮC] gợi ý thêm "chỉ một việc, không ghép hai việc" (luật TT32); hướng gợi ý GM ghép kiểu "…, hoặc …" thì script tách thành hai nút.
@@ -102,7 +103,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.80';
+ const SCRIPT_VER='1.81';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -301,7 +302,7 @@ Nhận dạng: ngoại hình, thân phận; NPC do ván tự tạo thì ghi thê
 Tính cách và giọng: tính cách, cách nói đã thể hiện.
 Xưng hô: hai chiều.
 Quan hệ: hiện tại, sự kiện làm đổi quan hệ; lời hứa, món nợ, lịch hẹn, cam kết còn hiệu lực giữa người này và Hứa Thất An (kèm hạn nếu có).
-Việc đã xảy ra: mỗi việc một dòng dạng - D160: việc gì, kết quả; gồm việc người này làm với Hứa Thất An và Hứa Thất An làm với họ.
+Việc đã xảy ra: mỗi việc một dòng dạng - D160: việc gì, diễn ra thế nào, hai bên đã nói gì đáng nhớ, kết quả; gồm việc người này làm với Hứa Thất An và Hứa Thất An làm với họ.
 Biết gì: biết gì / KHÔNG biết gì / hiểu sai gì và nguồn (tận mắt thấy hay ai kể); biết bí mật nào của Hứa Thất An, có biết tu vi thật của hắn không.
 Tình trạng: tình trạng và vị trí cuối biết; điểm đã lệch khỏi nguyên tác.
 Dòng NPC: chỉ có tên và tên gọi khác, không viết gì thêm trên dòng đó. Việc dính tới nhiều người ghi chi tiết ở người chính, người kia một dòng nhắc. NPC đã chết hoặc chỉ thoáng qua: dòng NPC: và dòng Tóm lược là đủ. Thái độ thật và ý định giấu kín ghi ở GM SECRET.
@@ -339,7 +340,7 @@ Thân phận, chức vụ, quyền tiếp cận của Hứa Thất An; danh ti�
 Hồ sơ Hứa Thất An đã ở khối HỒ SƠ HỨA THẤT AN, hồ sơ NPC đã ở khối HỒ SƠ NPC; không viết lại ở mục này.
 
 [3. DÒNG THỜI GIAN]
-Mỗi mốc một dòng ngắn, dạng [ngày D/Turn]: bước ngoặt hoặc lựa chọn ĐÃ DIỄN RA -> kết quả. Chi tiết gắn với một NPC đã nằm ở hồ sơ người đó, không kể lại. Ghi rõ chỗ ván đã lệch khỏi nguyên tác.
+Mỗi mốc một đoạn, dạng [ngày D/Turn]: việc ĐÃ DIỄN RA, ai làm gì, vì sao, diễn biến chính -> kết quả và hậu quả còn lại. Chi tiết gắn với một NPC đã nằm ở hồ sơ người đó, không kể lại. Ghi rõ chỗ ván đã lệch khỏi nguyên tác.
 
 [4. VIỆC CÒN TREO VÀ ĐIỂM DỪNG]
 Việc còn treo KHÔNG gắn với một NPC cụ thể và không phải nhiệm vụ: việc gì, hạn hoặc điều kiện kích hoạt, đã làm tới đâu; không có thì ghi không. Điểm dừng: ai ở đâu, đang làm gì, câu thoại hoặc hành động cuối để nối mạch, đang chờ ai đáp.
