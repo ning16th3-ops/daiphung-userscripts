@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.79, 26/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.80, 27/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.80: mốc Tóm tắt 300k → 800k (model đang dùng đều có cửa sổ 1.048.576 token; còn dư chỗ cho bài tóm 64k và phần suy nghĩ); ô Context của app nên từ 820k. Bài tóm bị cắt vì quá dài thì script tự gọi GM viết tiếp từ phần dang dở rồi ghép lại (tối đa 4 lần viết); lệnh tóm tắt thêm dòng kết "=== HẾT GÓI ===" để biết bài không bị cắt; vẫn chưa xong thì không dọn, chat giữ nguyên.
 // 1.79: dòng ✔ của Bảng Nhiệm vụ (điều kiện xong/hỏng, GM viết chữ Hán, luật TT34) bị xoá khỏi khung nhiệm vụ trong lượt GM và không hiện ở bảng nút Nhiệm vụ; lúc tóm tắt SAVE BLOCK giữ nguyên văn dòng ✔ của nhiệm vụ đang mở.
 // 1.78: câu [NHẮC] gợi ý thêm "chỉ một việc, không ghép hai việc" (luật TT32); hướng gợi ý GM ghép kiểu "…, hoặc …" thì script tách thành hai nút.
 // 1.77: bảng Model thêm ô "Tốc độ đọc" (0,5–3, dp_doc_toc; chưa đặt thì theo cài đặt TTS của app như cũ); khi đọc bỏ dấu ngoặc kép, "..." và "…" thành nhịp ngắt, để giọng không đọc "ngoặc kép chấm chấm chấm".
@@ -86,8 +87,8 @@
  const HOST = (() => { try { return window.parent?.document ? window.parent : window; } catch { return window; } })();
  const ID = 'daiphung-tomtat';
  const BTN = 'Tóm tắt';
- const LIMIT = 300000;       // ngưỡng đổi đỏ của bộ đếm (token THẬT model nhận ở lượt kế); gói API miễn phí của Gemini chặn trên 250k token/phút
- const NEED_CTX = 320000;    // 1.26: ô Context của app nên từ mức này trở lên (mốc 300k + phần trả lời), thấp hơn thì app cắt lịch sử trước khi tới mốc
+ const LIMIT = 800000;       // 1.80: 300k → 800k. Ngưỡng đổi đỏ của bộ đếm (token THẬT model nhận ở lượt kế); cửa sổ model 1.048.576, trừ bài tóm 64k và phần suy nghĩ
+ const NEED_CTX = 820000;    // 1.80: ô Context của app nên từ mức này trở lên (mốc 800k + phần trả lời), thấp hơn thì app cắt lịch sử trước khi tới mốc
  const MAX_CTX = 240000;     // Context để cao hơn mức này thì lời nhắc có thể vượt 250k token và bị Google từ chối
  const RATIO = 1.45;         // tỷ lệ token thật / ước tính của app, đo trên ván Đại Phụng 3/12 (245k thật so với 168k ước tính); chỉ dùng khi chưa có số thật
  const KEEP_TURNS = 0;       // số lượt cuối giữ nguyên văn; 0 = xoá hết, chỉ còn gói ký ức
@@ -101,7 +102,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.79';
+ const SCRIPT_VER='1.80';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -204,6 +205,87 @@
  const isPacket = m => !!(m && m.extra && m.extra.dp_packet);
 
  const NL1=String.fromCharCode(10);
+
+ // 1.80: bài tóm bị cắt vì quá dài → tự viết tiếp từ phần dang dở rồi ghép lại.
+ const HET_GOI='=== HẾT GÓI ===';
+ const HET_RE=/^[\s=*#`>]*HẾT GÓI[\s=*#`.]*$/mu, HET_RE_G=/^[\s=*#`>]*HẾT GÓI[\s=*#`.]*$/gmu;
+ const MAX_LAN_VIET=4;       // một lần đầu + tối đa ba lần viết tiếp
+ const NOI_NHO=8000;         // phần viết tiếp chỉ gồm mục cuối mà ngắn hơn mức này (token app đếm) thì không thể là bị cắt
+ const KHOI_TEN=['HỒ SƠ NPC','HỒ SƠ HỨA THẤT AN','SAVE BLOCK NGUYÊN VĂN','HỒ SƠ CHUYỂN SINH'];
+ const MUC_CUOI='[PHỤ LỤC - GM SECRET]';
+ const baiDu=t=>HET_RE.test(String(t||''));
+ const tenKhoi=l=>{ const k=String(l).trim().replace(/^[#*`>=\s]+|[#*`=:：\s]+$/gu,''); return KHOI_TEN.includes(k)?k:''; };
+ const tenNpc=l=>{ const m=String(l).match(NPC_HEAD); return m ? m[1].split(/[|｜]/u)[0].replace(/[（(][^）)]*[）)]/gu,'').trim() : ''; };
+ const tenMuc=l=>{ const t=String(l).trim(); if (t.startsWith(MUC_CUOI)) return MUC_CUOI; const m=t.match(/^\[([0-4])\.\s*[^\]\n]*\]/u); return m ? m[0] : ''; };
+ // Các mốc (khối, hồ sơ từng NPC, mục của hồ sơ chuyển sinh) theo thứ tự xuất hiện trong bài.
+ function mocBai(text){
+   const L=String(text||'').split(NL1), seen=[]; let sauNpc=false, coSave=false;
+   for (let i=0;i<L.length;i++){
+     const k=tenKhoi(L[i]);
+     if (k) { seen.push({i,kind:'khoi',name:k}); if (k!=='HỒ SƠ NPC') sauNpc=true; if (k==='SAVE BLOCK NGUYÊN VĂN'||k==='HỒ SƠ CHUYỂN SINH') coSave=true; continue; }
+     if (/BẢNG TRẠNG THÁI/u.test(L[i])) { coSave=true; sauNpc=true; continue; }
+     if (!sauNpc && NPC_HEAD.test(L[i])) { seen.push({i,kind:'npc',name:tenNpc(L[i])}); continue; }
+     if (coSave) { const m=tenMuc(L[i]); if (m) seen.push({i,kind:'muc',name:m}); }
+   }
+   return { L, seen };
+ }
+ // Chỗ nối: mốc cuối cùng coi là dang dở, bỏ đi và viết lại từ đó. Không tìm được thì trả null.
+ function diemNoi(text){
+   const { L, seen }=mocBai(text); if (seen.length<2) return null;
+   const cut=seen[seen.length-1], truoc=seen.slice(0,-1);
+   const giu=L.slice(0,cut.i).join(NL1).replace(/\s+$/u,''); if (giu.length<200) return null;
+   return { giu, kind:cut.kind, name:cut.name,
+     khoi:truoc.filter(s=>s.kind==='khoi').map(s=>s.name), npc:truoc.filter(s=>s.kind==='npc').map(s=>s.name).filter(Boolean), muc:truoc.filter(s=>s.kind==='muc').map(s=>s.name) };
+ }
+ function lenhNoi(d, lan){
+   let xong, tiep;
+   if (d.kind==='npc') {
+     xong='trong khối HỒ SƠ NPC đã có hồ sơ của: '+(d.npc.join('; ')||'(chưa ai)')+'.';
+     tiep='in lại dòng tiêu đề === HỒ SƠ NPC ===, rồi hồ sơ của MỌI NPC còn lại, bắt đầu từ '+(d.name||'người kế tiếp')+'; sau đó các khối HỒ SƠ HỨA THẤT AN, SAVE BLOCK NGUYÊN VĂN, HỒ SƠ CHUYỂN SINH.';
+   } else if (d.kind==='khoi') {
+     const a=KHOI_TEN.slice(0,KHOI_TEN.indexOf(d.name));
+     xong='các khối '+(a.join(', ')||'(chưa khối nào)')+'.';
+     tiep='từ dòng tiêu đề === '+d.name+' === cho tới hết bài.';
+   } else {
+     xong='các khối HỒ SƠ NPC, HỒ SƠ HỨA THẤT AN, SAVE BLOCK NGUYÊN VĂN'+(d.muc.length?' và các mục '+d.muc.join(', ')+' của HỒ SƠ CHUYỂN SINH':'')+'.';
+     tiep='từ mục '+d.name+' của HỒ SƠ CHUYỂN SINH cho tới hết bài; không in lại dòng tiêu đề === HỒ SƠ CHUYỂN SINH ===.';
+   }
+   return '[VIẾT TIẾP, LẦN '+lan+'] Bài tóm trước của chính lệnh trên bị cắt giữa chừng vì quá dài. Công cụ đã giữ phần viết xong. KHÔNG viết lại phần đã xong, không lời dẫn, giữ đúng định dạng của lệnh trên.'+NL1
+     +'Đã xong: '+xong+NL1+'Viết tiếp: '+tiep+NL1+'Dòng cuối cùng ghi đúng: '+HET_GOI;
+ }
+ // Phần viết tiếp: bỏ mọi thứ đứng trước chỗ nối; trong khối NPC bỏ hồ sơ của người đã có.
+ function catDau(them, d){
+   let L=String(them||'').split(NL1);
+   const a=L.findIndex(l=> d.kind==='npc' ? (tenKhoi(l)==='HỒ SƠ NPC'||NPC_HEAD.test(l)) : d.kind==='khoi' ? tenKhoi(l)===d.name : tenMuc(l).slice(0,3)===d.name.slice(0,3));
+   if (a>0) L=L.slice(a);
+   if (d.kind==='npc' && d.npc.length) {
+     const co=new Set(d.npc), out=[]; let bo=false, sauNpc=false;
+     for (const l of L) {
+       const k=tenKhoi(l); if (k && k!=='HỒ SƠ NPC') sauNpc=true; if (/BẢNG TRẠNG THÁI/u.test(l)) sauNpc=true;
+       if (sauNpc) { bo=false; out.push(l); continue; }
+       if (NPC_HEAD.test(l)) bo=co.has(tenNpc(l));
+       else if (k) bo=false;
+       if (!bo) out.push(l);
+     }
+     L=out;
+   }
+   return L.join(NL1).replace(/^\s+/u,'');
+ }
+ // Gọi GM viết bài tóm; chưa có dòng kết thì gọi viết tiếp. Trả { text, lan }.
+ async function vietBaiTom(c, version, hasOld, bao){
+   const goc=buildCommand(version, hasOld);
+   let acc=String(await askGM(c, goc)||''), lan=1;
+   while (!baiDu(acc)) {
+     const d=diemNoi(acc); if (!d) break;                    // không có chỗ nối: để bước đọc bài báo lỗi như cũ
+     if (lan>=MAX_LAN_VIET) throw Error('Bài tóm vẫn bị cắt sau '+lan+' lần viết.');
+     lan++; try { bao && bao(lan); } catch {}
+     const them=String(await askGM(c, goc+NL1+NL1+lenhNoi(d, lan))||'');
+     if (!them.trim()) throw Error('Lần viết tiếp thứ '+lan+' trả về rỗng.');
+     acc=d.giu+NL1+catDau(them, d);
+     if (!baiDu(acc) && d.name===MUC_CUOI && await sizeOf(c, them)<NOI_NHO) break;   // chỉ viết lại mục cuối, ngắn: GM quên dòng kết chứ không phải bị cắt
+   }
+   return { text:acc, lan };
+ }
  function buildCommand(version, hasOld) {
      return `[LỆNH HỆ THỐNG: CƠ SỞ DỮ LIỆU THIÊN CƠ — LƯU VÀ TÓM MỘT LẦN]
 Đây là lệnh quản trị của công cụ lưu ký ức: không kể truyện, không tăng Turn, không in Mini-Status, 【暗记】 hay Bảng Nhiệm vụ ngoài SAVE BLOCK. Sau lệnh này lịch sử cũ sẽ bị dọn, chỉ còn gói sắp xuất và vài lượt cuối, nên gói phải tự đủ.
@@ -265,7 +347,9 @@ Việc còn treo KHÔNG gắn với một NPC cụ thể và không phải nhi�
 [PHỤ LỤC - GM SECRET]
 仅用中文记录本局已确认的秘密：各人物最新的真实意图（意）、已知何事与起疑程度（知，疑一至疑五）、仍有效的底与伏、知情者、状态和触发条件。存档笔记里已有的「线」不必重复。日序写「第×日」，数字用汉字，不得出现越南语或拉丁字母。不得编造动机或未来发展，不得抄录正典中本局尚未触发的内容。没有则写“无已确认资料”。
 
-RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật của người đó; điểm dừng đủ để nối mạch; không dữ kiện nào bị viết ở hai chỗ. Thiếu nguồn thì ghi 'KHÔNG RÕ', không tự bịa.`;
+RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật của người đó; điểm dừng đủ để nối mạch; không dữ kiện nào bị viết ở hai chỗ. Thiếu nguồn thì ghi 'KHÔNG RÕ', không tự bịa.
+
+KẾT BÀI: viết xong mục GM SECRET thì xuống dòng và ghi đúng một dòng: ${HET_GOI} (công cụ dựa vào dòng này để biết bài không bị cắt).`;
  }
 
  // 1.52: dòng dạng "[Tên]｜câu", "Tên｜câu" hay "[Tên] câu" → {name, t}.
@@ -276,7 +360,7 @@ RÀ SOÁT TRƯỚC KHI XUẤT: mỗi NPC đủ lời hứa, nợ, bí mật củ
    return { name: '', t };
  }
  function parseResult(text) {
-     let plain = String(text).replace(/^[ \t]*```[^\n]*$/gm, '').trim();
+     let plain = String(text).replace(/^[ \t]*```[^\n]*$/gm, '').replace(HET_RE_G, '').trim();
      // 1.42: khối LỜI DẶN được rút ra trước, đứng ở đâu cũng nhận, tiêu đề có thêm dấu #, *, = hay không cũng nhận.
      const hdrOf = l => { const k = String(l).trim().replace(/^[#*`>=\s]+|[#*`=:：\s]+$/gu, ''); return /^(LỜI DẶN|ĐÍNH CHÍNH|HỒ SƠ HỨA THẤT AN|HỒ SƠ NPC|SAVE BLOCK NGUYÊN VĂN|HỒ SƠ CHUYỂN SINH)$/u.test(k) ? k : ''; };
      const pull = name => { const L = plain.split(NL1), a = L.findIndex(l => hdrOf(l) === name); if (a < 0) return null;
@@ -411,7 +495,8 @@ ${parsed.dossier}
      if(!same(mark,current(getCtx())))throw Error('Chat đã thay đổi khi xác nhận; hãy thao tác lại.');
      note=tell('info','Đang tóm, đừng gửi tin cho tới khi xong…',{timeOut:0,extendedTimeOut:0}); tt=tienTrinh(note); tt.set('đang chờ AI viết');
      compacting=true; lastRaw='';
-     try { lastRaw=String(await askGM(c, buildCommand(version, !!old))||''); } finally { compacting=false; }
+     let soLan=1;
+     try { const kq=await vietBaiTom(c, version, !!old, n=>tt.set('bài dài, đang viết tiếp lần '+n)); lastRaw=kq.text; soLan=kq.lan; } finally { compacting=false; }
      const parsed=parseResult(lastRaw);
      { const lv=takeLuuY(parsed.save), ld=takeLuuY(parsed.dossier); const s5=cutSec5(ld.text), ng=cutNguoiChoi(s5.text); parsed.save=cutQuanHe(lv.text); parsed.dossier=ng.text; parsed.extraHta=ng.items; parsed.extra=[...lv.items, ...ld.items, ...s5.items]; }
      if(!same(mark,current(getCtx())))throw Error('Chat thay đổi khi GM đang tóm; giữ nguyên lịch sử.');
@@ -437,8 +522,7 @@ ${parsed.dossier}
      await c.reloadCurrentChat();
      const sz=await sizeOf(c,lastRaw);
      try { const cx=getCtx(), m2=buildMemory(cx.chat), kq=thayDanhSach(parsed, parsed.extra, m2); if (m2.packetIndex>=0) cx.chatMetadata.dp_luuy_moved=fnv(takeLuuY(cx.chat[m2.packetIndex].mes).items.join('|')); cx.chatMetadata.dp_gop_v=3; if (m2.packetIndex>=0) cx.chatMetadata.dp_hta_moved=fnv(cutNguoiChoi(cx.chat[m2.packetIndex].mes).items.join('|')); if (kq) tell('info','Đã gộp danh sách ở nút Trí nhớ. '+kq+'.',{timeOut:12000}); } catch (e) { console.warn('[Đại Phụng gộp danh sách]', e); }
-     tell('success','Đã dọn: chat chỉ còn gói ký ức Bản '+version+(kept.length?' + '+kept.length+' tin cuối':'')+'. Bản sao lưu: '+backupId+'. Bài tóm ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token.');
-     if (sz>0.7*SUMMARY_TOKENS) tell('warning','Bài tóm đã dài ≈ '+Math.round(sz/1000)+'k, quá 70% giới hạn '+Math.round(SUMMARY_TOKENS/1000)+'k. Báo Claude để tách việc tóm thành 2 lần trước khi bị cắt.',{timeOut:0,extendedTimeOut:0,closeButton:true});
+     tell('success','Đã dọn: chat chỉ còn gói ký ức Bản '+version+(kept.length?' + '+kept.length+' tin cuối':'')+'. Bản sao lưu: '+backupId+'. Bài tóm ≈ '+Math.round(sz/1000)+'k token'+(soLan>1?', GM viết làm '+soLan+' lần vì dài.':' (mỗi lần viết tối đa '+Math.round(SUMMARY_TOKENS/1000)+'k).'));
    } catch(err) {
      console.error('[Đại Phụng tóm tắt]',err);
      let szNote=''; try { if (lastRaw) { const sz=await sizeOf(getCtx(),lastRaw); szNote=' (bài GM viết ≈ '+Math.round(sz/1000)+'k / '+Math.round(SUMMARY_TOKENS/1000)+'k token'+(sz>0.9*SUMMARY_TOKENS?', có thể bị cắt vì chạm giới hạn':'')+')'; } } catch {}
@@ -2058,5 +2142,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={docToc,cleanLine,vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={vietBaiTom,diemNoi,catDau,lenhNoi,baiDu,docBaiTom:parseResult,lenhTom:buildCommand,docToc,cleanLine,vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
