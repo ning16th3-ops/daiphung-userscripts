@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.87, 29/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.88, 29/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.88: hàng nút của script tự xuống dòng khi không đủ chỗ. Trước đây hàng nút nằm một dòng, canh giữa, nên khi dài hơn màn hình thì hai đầu bị đẩy ra ngoài và không kéo tới được; từ 1.86 thêm nút "Gen lại" làm nút "Đọc" ở đầu hàng bị khuất hẳn.
 // 1.87: thêm nguồn giọng ViVút (bộ đọc tiếng Việt mã mở, Apache-2.0, bản 1.0.1, chạy ngay trong app, không cần mạng khi đọc, không giới hạn lượt; bản sao ghim ở kho tại tauritavern/vivut-1.0.1). Công tắc "Đọc bằng giọng Gemini" thay bằng ô chọn "Nguồn giọng đọc" (dp_doc_nguon): giọng máy, Gemini, ViVút; ai đang bật giọng Gemini thì giữ Gemini. Ô "Giọng ViVút" (dp_vv_giong, mặc định mai-anh: nữ miền Bắc) có nút Nghe thử riêng. Tiếng ViVút không lưu vào kho trên máy (tạo lại tức thì), để kho dành cho tiếng Gemini. Tạm dừng, chạy tiếp, nhảy đoạn, Gen lại dùng chung cho Gemini và ViVút.
 // 1.86: giọng Gemini kiểu mới. (1) Cả lượt GM là một lần tạo; lượt dài hơn "Số chữ tối đa mỗi lần tạo" (mục Kết nối, dp_doc_gg_khuc, mặc định 4000) thì chia thành ít phần nhất, chỗ chia cố định theo lượt. (2) Tiếng đã tạo lưu vào bộ nhớ máy (IndexedDB dp_tieng, trần 300 MB, đầy thì bỏ cái cũ nhất): đọc lại không tạo lại. (3) Chạm vào một đoạn thì nhảy tới chỗ tương ứng trong tiếng đã có (ước theo số chữ). (4) Khi bật giọng Gemini: nút Đọc và chạm ba lần là chạy / tạm dừng / chạy tiếp từ chỗ dừng. (5) Nút "Gen lại": bỏ tiếng đã lưu của lượt đang xem, tạo mới rồi đọc. (6) Ô "Lời dặn giọng" (dp_doc_gg_dan): gửi kèm tên giọng dạng "Giọng|lời dặn" để GG Gateway bản tts-build-2 trở lên đặt làm phong cách đọc; lời dặn không bị đọc thành tiếng.
 // 1.85: ô Giọng Gemini chia hai nhóm Nữ, Nam (theo bảng giọng của Google); thêm nút "Nghe thử" cạnh ô: đọc một câu mẫu bằng giọng đang chọn, bấm lần nữa để dừng; nghe lại cùng giọng không tốn lượt.
@@ -109,7 +110,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.87';
+ const SCRIPT_VER='1.88';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -2386,6 +2387,8 @@ ${parsed.dossier}
  stickyToasts(); setTimeout(stickyToasts,3000);
  try { if (HOST.__dpRowTimer) { HOST.clearInterval(HOST.__dpRowTimer); HOST.__dpRowTimer=null; } if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>[500,2000].forEach(ms=>setTimeout(fixRow,ms))); } catch {}
 
+ // 1.88: hàng nút xuống dòng khi không đủ chỗ (khung nút của Tavern Helper là #script_container_<id> nằm trong #qr--bar).
+ try { const d=HOST.document; let st=d.getElementById('dp-nut-style'); if (!st) { st=d.createElement('style'); st.id='dp-nut-style'; (d.head||d.documentElement).appendChild(st); } st.textContent='#qr--bar [id^="script_container_"]{flex-wrap:wrap!important;justify-content:center;max-width:100%}'; } catch (e) { console.warn('[Đại Phụng hàng nút]', e); }
  try { if (typeof appendInexistentScriptButtons==='function') { appendInexistentScriptButtons([{name:'Gen lại', visible:true}]); ggCoNut=true; } } catch (e) { console.warn('[Đại Phụng nút Gen lại]', e); }
  try { eventOn(getButtonEvent('Gen lại'), genLai); } catch (e) { console.warn('[Đại Phụng nút Gen lại]', e); }
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
