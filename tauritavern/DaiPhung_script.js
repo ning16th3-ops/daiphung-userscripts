@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.82, 28/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.83, 29/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.83: đọc bằng giọng Gemini qua GG Gateway (bản có model đọc): công tắc "Đọc bằng giọng Gemini" trong bảng Model (dp_doc_gg, mặc định TẮT), ô chọn giọng, mục Kết nối (địa chỉ, khoá, model; để trống thì tự lấy từ phần kết nối của app). Gọi đường /api/google/generate-native-tts của app, cắt lượt thành khúc, phát nối nhau, giữ tiếng đã tạo trong bộ nhớ. Tắt công tắc thì đọc bằng giọng hệ thống như cũ.
 // 1.82: bảng Model thêm ô "Âm lượng đọc" (0–100 %, dp_doc_am, mặc định 100); đặt vào volume của từng câu đọc (cầu nối TTS Android của TauriTavern nhận 0–1).
 // 1.81: lệnh tóm tắt cho ghi kỹ hơn ở hai chỗ: mỗi mốc của Dòng thời gian là một đoạn (ai làm gì, vì sao, diễn biến chính, hậu quả còn lại); dòng Việc đã xảy ra của NPC ghi thêm diễn ra thế nào và hai bên đã nói gì đáng nhớ.
 // 1.80: mốc Tóm tắt 300k → 800k (model đang dùng đều có cửa sổ 1.048.576 token; còn dư chỗ cho bài tóm 64k và phần suy nghĩ); ô Context của app nên từ 820k. Bài tóm bị cắt vì quá dài thì script tự gọi GM viết tiếp từ phần dang dở rồi ghép lại (tối đa 4 lần viết); lệnh tóm tắt thêm dòng kết "=== HẾT GÓI ===" để biết bài không bị cắt; vẫn chưa xong thì không dọn, chat giữ nguyên.
@@ -104,7 +105,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.82';
+ const SCRIPT_VER='1.83';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -1484,6 +1485,16 @@ ${parsed.dossier}
  const GS_OK=!!tavern_events.GENERATION_STARTED;
  const CONN_ERR=/could not connect|ECONNREFUSED|Failed to fetch|NetworkError|connection refused|target service|ERR_CONNECTION|ENOTFOUND|socket hang up|Load failed/i;
  const streamOn=c=>c.chatCompletionSettings?.stream_openai===true;
+ // 1.83: giọng Gemini qua GG Gateway
+ const GG_GIONG=['Zephyr','Puck','Charon','Kore','Fenrir','Leda','Orus','Aoede','Callirrhoe','Autonoe','Enceladus','Iapetus','Umbriel','Algieba','Despina','Erinome','Algenib','Rasalgethi','Laomedeia','Achernar','Alnilam','Schedar','Gacrux','Pulcherrima','Achird','Zubenelgenubi','Vindemiatrix','Sadachbia','Sadaltager','Sulafat'];
+ const GG_MODEL='pg-gemini-3.8-flash-tts', GG_URL='http://127.0.0.1:18080', GG_DAU=500, GG_KHUC=1400, GG_GIU=10;
+ const ggOn=()=>readJSON('dp_doc_gg',false)===true;
+ const ggChu=k=>{ const v=readJSON(k,''); return typeof v==='string' ? v.trim() : ''; };
+ const ggGiong=()=>ggChu('dp_doc_gg_giong')||GG_GIONG[0];
+ const ggModel=()=>ggChu('dp_doc_gg_model')||GG_MODEL;
+ const ggGoc=u=>{ const s=String(u||'').trim().replace(/\/+$/,'').replace(/\/v1(?:beta)?$/i,'').replace(/\/+$/,''); return /^https?:\/\/[^\s\/]+/i.test(s) ? s : ''; };   // đường TTS của app tự thêm /v1beta
+ const ggUrlTu=c=>{ const s=c.chatCompletionSettings||{}; return ggGoc(isCustom(c)?s.custom_url:s.reverse_proxy) || ggGoc(s.reverse_proxy) || ggGoc(s.custom_url) || GG_URL; };
+ function ggNoi(c){ const s=c.chatCompletionSettings||{}; return { url: ggGoc(ggChu('dp_doc_gg_url')) || ggUrlTu(c), khoa: ggChu('dp_doc_gg_khoa') || String(s.proxy_password||'').trim() }; }
  const docAm=()=>{ const a=Number(readJSON('dp_doc_am',100)); return a>=0 && a<=100 ? Math.round(a) : 100; };   // 1.82: âm lượng đọc, phần trăm; 100 = như cũ
  const docToc=()=>{ const r=Number(readJSON('dp_doc_toc',0)); return r>=0.5 && r<=3 ? Math.round(r*10)/10 : 0; };   // 1.77: tốc độ đọc người chơi đặt; 0 = chưa đặt
  const wdGiay=()=>{ const g=Number(readJSON('dp_wd_giay',60)); return g>=10 && g<=900 ? Math.round(g) : 60; };
@@ -1683,6 +1694,12 @@ ${parsed.dossier}
      HOST.__dpFetchWrapped=true;
    }
  } catch (e) { console.warn('[Đại Phụng bắt lỗi hết lượt]', e); }
+ try { if (!HOST.__dpGgInput) { HOST.__dpGgInput=true; HOST.document.addEventListener('change', ev=>{ const el=ev.target; if (!el || !el.id) return;
+   if (el.id==='dp-gg-giong') { const g=String(el.value||''); if (!GG_GIONG.includes(g)) { el.value=ggGiong(); return; } writeJSON('dp_doc_gg_giong',g); tell('success','Giọng Gemini: '+g+'. Áp dụng từ lần đọc kế tiếp.'); return; }
+   if (el.id==='dp-gg-url') { const t=String(el.value||'').trim(); if (!t) { writeJSON('dp_doc_gg_url',''); tell('info','Địa chỉ GG Gateway: tự lấy.'); return; } const g=ggGoc(t); if (!g) { el.value=ggChu('dp_doc_gg_url'); tell('warning','Địa chỉ phải bắt đầu bằng http:// hoặc https://.'); return; } writeJSON('dp_doc_gg_url',g); el.value=g; tell('success','Địa chỉ GG Gateway: '+g); return; }
+   if (el.id==='dp-gg-khoa') { const t=String(el.value||'').trim(); writeJSON('dp_doc_gg_khoa',t); tell(t?'success':'info', t?'Đã lưu khoá GG Gateway.':'Khoá GG Gateway: tự lấy khoá proxy của app.'); return; }
+   if (el.id==='dp-gg-model') { const t=String(el.value||'').trim(); if (t && !/^[\w.\-:\/]+$/.test(t)) { el.value=ggChu('dp_doc_gg_model'); tell('warning','Tên model chỉ gồm chữ, số, dấu chấm, gạch.'); return; } writeJSON('dp_doc_gg_model',t); tell(t?'success':'info','Model đọc: '+(t||GG_MODEL+' (mặc định)')); return; }
+ }, true); } } catch {}
  try { if (!HOST.__dpDocAmInput) { HOST.__dpDocAmInput=true; HOST.document.addEventListener('change', ev=>{ const el=ev.target; if (!el || el.id!=='dp-doc-am') return; const t=String(el.value).trim().replace(',','.'), r=Math.round(Number(t)); if (!t || !(r>=0 && r<=100)) { el.value=docAm(); tell('warning','Âm lượng đọc phải từ 0 đến 100.'); return; } writeJSON('dp_doc_am',r); el.value=r; tell('success','Âm lượng đọc: '+r+'%. Áp dụng từ lần đọc kế tiếp.'); }, true); } } catch {}
  try { if (!HOST.__dpDocTocInput) { HOST.__dpDocTocInput=true; HOST.document.addEventListener('change', ev=>{ const el=ev.target; if (!el || el.id!=='dp-doc-toc') return; const r=Math.round(Number(String(el.value).replace(',','.'))*10)/10; if (!(r>=0.5 && r<=3)) { el.value=docToc()||1; tell('warning','Tốc độ đọc phải từ 0,5 đến 3.'); return; } writeJSON('dp_doc_toc',r); el.value=r; tell('success','Tốc độ đọc: '+String(r).replace('.',',')+'. Áp dụng từ lần đọc kế tiếp.'); }, true); } } catch {}
  try { if (!HOST.__dpWdInput) { HOST.__dpWdInput=true; HOST.document.addEventListener('change', ev=>{ const el=ev.target; if (!el || el.id!=='dp-wd-giay') return; const g=Math.round(Number(el.value)); if (!(g>=10 && g<=900)) { el.value=wdGiay(); tell('warning','Số giây chờ phải từ 10 đến 900.'); return; } writeJSON('dp_wd_giay',g); tell('success','Chờ phản ứng đầu tiên tối đa '+g+' giây.'); }, true); } } catch {}
@@ -1693,6 +1710,7 @@ ${parsed.dossier}
    {k:'rung', ten:'Rung khi có lượt GM mới', key:'dp_rung', on:()=>rungOn(), bao:on=>['Rung: '+(on?'BẬT':'TẮT')+'.','info'], sau:on=>{ if (on) { try { rung(); } catch {} } }},
    {k:'ting', ten:'Tiếng ting khi có lượt GM mới', key:'dp_ting', on:()=>tingOn(), bao:on=>['Tiếng ting: '+(on?'BẬT':'TẮT')+'.','info'], sau:on=>{ if (on) { try { ting(); } catch {} } }},
    {k:'tudoc', ten:'Tự đọc khi GM viết xong', key:'dp_tudoc', on:()=>tuDocOn(), bao:on=>['Tự đọc khi GM viết xong: '+(on?'BẬT':'TẮT')+'.','info'], sau:()=>{}},
+   {k:'gg', ten:'Đọc bằng giọng Gemini (qua GG Gateway)', key:'dp_doc_gg', on:()=>ggOn(), bao:on=>['Đọc bằng giọng Gemini: '+(on?'BẬT':'TẮT, đọc bằng giọng hệ thống')+'.','info'], sau:()=>{ try { stopDoc(); } catch {} }},
    {k:'cham3', ten:'Chạm ba lần vào lời kể để đọc hoặc dừng', key:'dp_cham3', on:()=>cham3On(), bao:on=>['Chạm ba lần để đọc hoặc dừng: '+(on?'BẬT':'TẮT')+'.','info'], sau:()=>{}},
  ];
  const nutCT=on=>'<button type="button" class="menu_button dp-ct-nut" style="margin:0;min-width:4.5em;flex:0 0 auto;color:'+(on?'#7c7':'#e77')+'">'+(on?'BẬT':'TẮT')+'</button>';
@@ -1707,7 +1725,7 @@ ${parsed.dossier}
  async function editModels() {
    const c=getCtx(), het=readJSON('dp_model_het',{}), day=dayKey();
    const done=Object.entries(het).filter(([,d])=>d===day).map(([m])=>m);
-   const html='<style>.popup:has(#dp-model-pop) .popup-input{width:100%;box-sizing:border-box;min-height:6.5em;font-size:1.05em;line-height:1.5}</style><b id="dp-model-pop">Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p>'+congTacHtml()+'<p>Chưa có phản ứng đầu tiên sau <input id="dp-wd-giay" type="number" min="10" max="900" step="5" value="'+wdGiay()+'" style="width:5em"> giây thì dừng, đổi tạm model, gửi lại (lưu ngay khi đổi số).</p><p>Tốc độ đọc <input id="dp-doc-toc" type="number" min="0.5" max="3" step="0.1" value="'+(docToc()||1)+'" style="width:5em"> (từ 0,5 đến 3; lưu ngay khi đổi số).</p><p>Âm lượng đọc <input id="dp-doc-am" type="number" min="0" max="100" step="5" value="'+docAm()+'" style="width:5em"> % (từ 0 đến 100; lưu ngay khi đổi số).</p><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, ở ô dưới: mỗi dòng một model. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>'+(()=>{ const L=readJSON('dp_model_loi_cuoi',null); if (!L) return '<p>Lỗi gần nhất: chưa có.</p>'; const d=new Date(L.at||0), hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+d.getDate()+'/'+(d.getMonth()+1); return '<p>Lỗi gần nhất ('+hh+(L.model?', '+esc(L.model):'')+', bắt qua '+esc(L.via||'?')+'): <i>'+esc(String(L.text||'').slice(0,240))+'</i><br>Script đã: '+esc(L.act||'?')+'.</p>'; })();
+   const html='<style>.popup:has(#dp-model-pop) .popup-input{width:100%;box-sizing:border-box;min-height:6.5em;font-size:1.05em;line-height:1.5}</style><b id="dp-model-pop">Model</b><p id="dp-auto-state">Tự đổi model: '+stTxt()+'</p>'+congTacHtml()+'<p>Chưa có phản ứng đầu tiên sau <input id="dp-wd-giay" type="number" min="10" max="900" step="5" value="'+wdGiay()+'" style="width:5em"> giây thì dừng, đổi tạm model, gửi lại (lưu ngay khi đổi số).</p><p>Tốc độ đọc <input id="dp-doc-toc" type="number" min="0.5" max="3" step="0.1" value="'+(docToc()||1)+'" style="width:5em"> (từ 0,5 đến 3; lưu ngay khi đổi số).</p><p>Âm lượng đọc <input id="dp-doc-am" type="number" min="0" max="100" step="5" value="'+docAm()+'" style="width:5em"> % (từ 0 đến 100; lưu ngay khi đổi số).</p><p>Giọng Gemini <select id="dp-gg-giong" style="width:auto;max-width:12em;display:inline-block">'+GG_GIONG.map(g=>'<option value="'+g+'"'+(g===ggGiong()?' selected':'')+'>'+g+'</option>').join('')+'</select> (lưu ngay khi đổi).</p><details id="dp-gg-noi" style="margin:6px 0;text-align:left"><summary>Kết nối giọng Gemini</summary><p>Để trống ô nào thì script tự lấy ô đó. Lưu ngay khi đổi.</p><p>Địa chỉ GG Gateway<br><input id="dp-gg-url" type="text" class="text_pole" autocomplete="off" value="'+esc(ggChu('dp_doc_gg_url'))+'" placeholder="'+esc(ggUrlTu(c))+'"></p><p>Khoá GG Gateway<br><input id="dp-gg-khoa" type="password" class="text_pole" autocomplete="off" value="'+esc(ggChu('dp_doc_gg_khoa'))+'" placeholder="'+(String(c.chatCompletionSettings?.proxy_password||'').trim()?'tự lấy khoá proxy của app':'app chưa có khoá proxy, điền ở đây')+'"></p><p>Model đọc<br><input id="dp-gg-model" type="text" class="text_pole" autocomplete="off" value="'+esc(ggChu('dp_doc_gg_model'))+'" placeholder="'+GG_MODEL+'"></p></details><p>Đang dùng: <b>'+esc(curModel(c)||'?')+'</b>'+(isGoogle(c)?(isCustom(c)?' qua proxy ('+esc(rawModel(c))+')':''):' (nguồn hiện tại không phải Google hay Custom)')+'.<br>Hết lượt hôm nay: '+(done.length?esc(done.join(', ')):'chưa có')+'.</p><p>Mỗi lượt script dùng model đứng đầu danh sách còn lượt. Thứ tự ưu tiên, cũng là thứ tự đổi khi hết lượt, ở ô dưới: mỗi dòng một model. Bấm OK là lưu thứ tự và xoá đánh dấu hết lượt. Để trống là về mặc định.</p>'+(()=>{ const L=readJSON('dp_model_loi_cuoi',null); if (!L) return '<p>Lỗi gần nhất: chưa có.</p>'; const d=new Date(L.at||0), hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' '+d.getDate()+'/'+(d.getMonth()+1); return '<p>Lỗi gần nhất ('+hh+(L.model?', '+esc(L.model):'')+', bắt qua '+esc(L.via||'?')+'): <i>'+esc(String(L.text||'').slice(0,240))+'</i><br>Script đã: '+esc(L.act||'?')+'.</p>'; })();
    let v;
    try { v=await c.callGenericPopup(html, c.POPUP_TYPE.INPUT ?? 3, order().join('\n'), {okButton:'Lưu',cancelButton:'Hủy',rows:Math.max(4,order().length+1)}); } catch { return; }
    if (v===false || v===null || v===undefined) return;
@@ -1959,7 +1977,77 @@ ${parsed.dossier}
    return { voice, rate: rate>0?rate:1, pitch: Number.isFinite(pitch)&&pitch>0?pitch:1 };
  }
  const doc={ on:false, token:0, msg:-1, v:null };
- function stopDoc(){ doc.on=false; doc.token++; try { synthApi()?.sy.cancel(); } catch {} }
+ // ==== 1.83: GIỌNG GEMINI QUA GG GATEWAY ====
+ const gg={ au:null, xong:null, kho:new Map() };
+ // Gom các đoạn đọc từ đoạn k thành khúc gửi đi: khúc đầu ngắn để có tiếng sớm, các khúc sau dài hơn để đỡ tốn lượt.
+ function ggKhuc(items, k){
+   const out=[]; let buf=[], len=0, from=Math.max(0,k);
+   for (let n=from; n<items.length; n++) {
+     const t=items[n].t;
+     if (buf.length && len+t.length+1>(out.length?GG_KHUC:GG_DAU)) { out.push({t:buf.join('\n'), from, to:n-1}); buf=[]; len=0; from=n; }
+     buf.push(t); len+=t.length+1;
+   }
+   if (buf.length) out.push({t:buf.join('\n'), from, to:items.length-1});
+   return out;
+ }
+ async function ggTao(c, text){
+   const n=ggNoi(c);
+   const r=await HOST.fetch('/api/google/generate-native-tts',{method:'POST',headers:headers(c),body:JSON.stringify({text, voice:ggGiong(), model:ggModel(), api:'makersuite', reverse_proxy:n.url, proxy_password:n.khoa})});
+   if (!r || !r.ok) {
+     let m='HTTP '+(r?r.status:'?');
+     try { const t=String(await r.text()||'').trim(); if (t) { try { const j=JSON.parse(t), e=j&&j.error; m=String((e&&typeof e==='object'?e.message:e) || j.message || t); } catch { m=t; } } } catch {}
+     throw new Error(m.replace(/\s+/g,' ').slice(0,300));
+   }
+   const b=await r.blob();
+   if (!b || !b.size) throw new Error('GG Gateway không trả về tiếng');
+   return HOST.URL.createObjectURL(b);
+ }
+ // Tiếng đã tạo giữ trong bộ nhớ theo (model, giọng, chữ): đọc lại đúng khúc đó thì không tốn lượt.
+ function ggLay(c, text){
+   const key=ggModel()+'|'+ggGiong()+'|'+text;
+   let p=gg.kho.get(key);
+   if (p) { gg.kho.delete(key); gg.kho.set(key,p); return p; }
+   p=ggTao(c, text); gg.kho.set(key,p);
+   p.catch(()=>{ if (gg.kho.get(key)===p) gg.kho.delete(key); });
+   while (gg.kho.size>GG_GIU) { const [k0,p0]=gg.kho.entries().next().value; gg.kho.delete(k0); Promise.resolve(p0).then(u=>{ try { HOST.URL.revokeObjectURL(u); } catch {} }).catch(()=>{}); }
+   return p;
+ }
+ const ggCo=(text)=>gg.kho.has(ggModel()+'|'+ggGiong()+'|'+text);
+ function ggDung(){ try { if (gg.au) { gg.au.onended=null; gg.au.onerror=null; gg.au.pause(); } } catch {} const f=gg.xong; gg.xong=null; if (f) { try { f(); } catch {} } }
+ function ggPhat(url, my){
+   return new Promise((res,rej)=>{
+     if (my!==doc.token) { res(); return; }
+     if (!gg.au) gg.au=new HOST.Audio();
+     const au=gg.au; let done=false;
+     const xong=()=>{ if (done) return; done=true; if (gg.xong===xong) gg.xong=null; res(); };
+     const hong=e=>{ if (done) return; done=true; if (gg.xong===xong) gg.xong=null; if (my!==doc.token) res(); else rej(e); };
+     gg.xong=xong;
+     au.onended=xong; au.onerror=()=>hong(new Error('máy không phát được tệp tiếng'));
+     au.src=url;
+     try { au.volume=docAm()/100; } catch {}
+     try { const r=docToc()||1; au.defaultPlaybackRate=r; au.playbackRate=r; } catch {}
+     try { const p=au.play(); if (p && typeof p.catch==='function') p.catch(e=>hong(new Error(/NotAllowed/i.test(String(e&&e.name))?'app chặn phát tiếng khi chưa có thao tác chạm; bấm Đọc lần nữa':String((e&&e.message)||e)))); } catch (e) { hong(e); }
+   });
+ }
+ // Đọc lượt i từ đoạn k bằng giọng Gemini; xong lượt thì sang lượt GM kế tiếp. Mỗi lúc chỉ một yêu cầu tạo tiếng: khúc kế được tạo trong lúc khúc này đang phát.
+ async function ggDocTu(i, k, my){
+   let c=getCtx();
+   while (my===doc.token) {
+     if (i<0) { doc.on=false; return; }
+     doc.msg=i;
+     const ks=ggKhuc(speechItems(c.chat[i]?.mes), k);
+     for (let n=0; n<ks.length; n++) {
+       if (my!==doc.token) return;
+       if (!ggCo(ks[n].t)) tell('info','Đang tạo giọng đọc…',{timeOut:2500});
+       const url=await ggLay(c, ks[n].t);
+       if (my!==doc.token) return;
+       if (n+1<ks.length) ggLay(c, ks[n+1].t).catch(()=>{});
+       await ggPhat(url, my);
+     }
+     c=getCtx(); i=nextGm(c,i); k=0;
+   }
+ }
+ function stopDoc(){ doc.on=false; doc.token++; try { synthApi()?.sy.cancel(); } catch {} ggDung(); }
  // Đọc lượt i từ đoạn k; xong lượt thì tự sang lượt GM kế tiếp.
  function speakFrom(api, c, i, k, my){
    if (my!==doc.token) return;
@@ -1975,6 +2063,12 @@ ${parsed.dossier}
    });
  }
  async function startDoc(i, k){
+   if (ggOn()) {
+     if (typeof HOST.Audio!=='function' || typeof HOST.fetch!=='function') { tell('warning','Bản app này không phát được tiếng tạo sẵn. Tắt "Đọc bằng giọng Gemini" trong bảng Model để đọc bằng giọng hệ thống.'); return; }
+     stopDoc(); const my=++doc.token; doc.on=true;
+     ggDocTu(i, k, my).catch(e=>{ if (my!==doc.token) return; doc.on=false; doc.token++; ggDung(); console.warn('[Đại Phụng đọc Gemini]', e); tell('error','Giọng Gemini không đọc được: '+String((e&&e.message)||e),{timeOut:12000}); });
+     return;
+   }
    const api=synthApi();
    if (!api) { tell('warning','Bản app này không có chức năng đọc của hệ thống (speechSynthesis).'); return; }
    stopDoc(); const c=getCtx(); const my=++doc.token; doc.on=true;
@@ -2146,5 +2240,5 @@ ${parsed.dossier}
 
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={docAm,vietBaiTom,diemNoi,catDau,lenhNoi,baiDu,docBaiTom:parseResult,lenhTom:buildCommand,docToc,cleanLine,vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={ggOn,ggNoi,ggGoc,ggKhuc,ggGiong,ggModel,getGg:()=>gg,docAm,vietBaiTom,diemNoi,catDau,lenhNoi,baiDu,docBaiTom:parseResult,lenhTom:buildCommand,docToc,cleanLine,vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,fixRow,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
