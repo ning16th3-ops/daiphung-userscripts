@@ -34,10 +34,12 @@ chu4=[l for l in muc('## 十、缘分表（要人与主角因何相识、因何�
 ic=[i for i,l in enumerate(yf) if l.startswith('> ')]; assert len(ic)==1,ic
 yf[ic[0]]=chu4[0].replace('止于CN400','止于CN500'); yf='\n'.join(yf)
 if '六月十八' in s_all_notes and '六月十八' not in phuluc: phuluc+='\n- CN449–450称大军六月十八出征；按D64＝十月十五推算约为D307，本档日序记约D299，相差约8日；以本档D序为准。'
-P=[dau.rstrip('\n'),'','# 上篇「前情核心」','','## 〇、GM铁律',tl,'','## 世界与力量要点',R('thuong/t_shijie.txt').strip('\n'),'','## 人物要点','',R('thuong/t_renwu.txt').strip('\n'),'',
+CHU_NV='> 表中凡属主角所做、所赠、所得、所结之事，均为原著情形，不是本局事实；本局有无其事，只看存档与本局记录，无记录即未发生。'
+rw=R('ha/h_renwu.txt').strip('\n').split('\n'); assert rw[0].startswith('## 七、人物表') and rw[1]=='' and CHU_NV not in rw; rw='\n'.join([rw[0],'',CHU_NV]+rw[1:])
+P=[dau.rstrip('\n'),'','# 上篇「前情核心」','','## 〇、GM铁律',tl,'','## 世界与力量要点',R('thuong/t_shijie.txt').strip('\n'),'','## 人物要点','',CHU_NV,'',R('thuong/t_renwu.txt').strip('\n'),'',
    '## 秘密总表',R('thuong/t_mimi.txt').strip('\n'),'','## CN400世界快照（本批起点，条件参照）','',muc('## 六、CN400世界快照（条件参照）'),'',
    '## 前批节点索引','',cu,'\n'.join(them),'','## 开放线索','',R('thuong/t_kaifang.txt').strip('\n'),'','---','','# 下篇「本批新增」（CN401–500）','',
-   R('ha/h_123.txt').strip('\n'),'','## 五、事件年表（原著章号）','',chu[0],chu[1],'',nb.strip('\n'),'',sau6,'',R('ha/h_renwu.txt').strip('\n'),'',R('ha/h_mimi.txt').strip('\n'),'',
+   R('ha/h_123.txt').strip('\n'),'','## 五、事件年表（原著章号）','',chu[0],chu[1],'',nb.strip('\n'),'',sau6,'',rw,'',R('ha/h_mimi.txt').strip('\n'),'',
    '## 九、GM提示（按世界时钟与因果）','',chin[0],chin[1],chin[2],xa,'',yf,'',phuluc,'','## 附录·破境表','',pb,'']
 s='\n'.join(P); s=re.sub(r'\n{3,}','\n\n',s)
 open(L+'canon_goi5_CN401-500.txt','w',encoding='utf8').write(s)
