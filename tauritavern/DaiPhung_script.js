@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.92, 29/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.93, 31/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.93: canon.json có thêm số bản "v". Trước đây script nhớ gói canon đã tải theo tên tệp, nên sửa nội dung gói mà giữ tên tệp thì máy đã tải không nhận bản sửa (bản sửa gói 4 ngày 28/12 vì thế không tới máy). Nay tên tệp hoặc số bản khác bản đang lưu là tải lại; tải không được thì vẫn dùng bản đang lưu và lần mở sau thử lại.
 // 1.92: sửa lỗi "Giọng VieNeu không đọc được: The operation was aborted" khi chạm sang đoạn khác: việc tạo tiếng vừa bị huỷ vẫn còn nằm trong sổ thêm một nhịp nên lần đọc mới vớ lại đúng nó. Giờ việc bị huỷ được gỡ khỏi sổ ngay; phần cần đọc mà chưa có việc thì dọn cả hàng chờ để nó được tạo trước, các phần sau xếp lại phía sau; lỡ còn vướng một việc bị huỷ thì tự tạo lại một lần thay vì báo lỗi. Thêm công tắc "Giọng VieNeu: phát ngay trong lúc tạo" (dp_vn_dan, mặc định bật) trong bảng Model; tắt thì mỗi phần chờ tạo xong mới phát bằng bộ phát tệp. Các phần liền nhau đã có tiếng được nối thành một tệp WAV và phát một mạch (như giọng Gemini), vì khi màn hình tắt script không sang được phần kế: lượt đã tạo xong hết thì đọc từ đầu tới cuối không cần script thức giữa chừng.
 // 1.91: giọng VieNeu phát ngay trong lúc tạo (bộ đọc nhả tiếng từng mẩu, script phát luôn bằng bộ phát dần của chính gói) nên không còn cắt phần đầu thật ngắn; mỗi phần tạo xong thì lưu vào kho trên máy như giọng Gemini (nghe lại, tắt app mở lại không tạo lại); trong lúc đọc tạo sẵn dần các phần còn lại của lượt; nhảy chỗ thì huỷ ngay phần đang tạo dở không còn cần, và nếu chỗ chọn nằm giữa một phần chưa có tiếng thì tạo thẳng từ đoạn đó. Tốc độ đọc khác 1 hoặc máy chưa cho mở tiếng thì phần chưa có tiếng vẫn chờ tạo xong mới phát như 1.90.
 // 1.90: thêm nguồn giọng VieNeu (VieNeu-TTS v3 Turbo chạy ngay trong app qua gói vieneu-tts-web 0.5.0, Apache-2.0; bản sao ghim ở kho tại tauritavern/vieneu-web-0.5.0). Lần đầu hỏi rồi tải model ~272 MB về bộ nhớ của app; sau đó đọc không cần mạng, không giới hạn lượt. Ô "Giọng VieNeu" (dp_vn_giong, mặc định Ngọc Linh: nữ, Bắc, kể chuyện) có nút Nghe thử. Vì tạo tiếng mất thời gian (không tức thì như ViVút) nên lượt được chia phần nhỏ: phần đầu ngắn để có tiếng sớm, phần sau tạo trong lúc phần trước phát. Gói này tạo luồng phụ theo địa chỉ của chính nó, mà trình duyệt cấm tạo luồng phụ từ mã khác nguồn gốc, nên script cài một miếng đệm cho Worker (chỉ áp cho địa chỉ trong thư mục VieNeu). Bộ nhớ tạm giữ tiếng giờ tính theo dung lượng (80 MB) thay vì 6 mục.
@@ -114,7 +115,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.92';
+ const SCRIPT_VER='1.93';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -173,7 +174,7 @@
      console.warn('[Đại Phụng] không tìm thấy đoạn luật của thẻ trong lời nhắc; giữ luật trong thẻ');
    } catch (e) { console.warn('[Đại Phụng luật online]', e); }
  }
- // Canon online: tệp canon.json ghi tên tệp gói canon đang dùng, dạng {dp:'tro', canon:'<tên tệp .txt>', ten:'CN201-300', file:'<tên hiện trong lời nhắc>'}.
+ // Canon online: tệp canon.json ghi tên tệp gói canon đang dùng, dạng {dp:'tro', canon:'<tên tệp .txt>', v:<số bản, tăng mỗi lần sửa nội dung gói>, ten:'CN201-300', file:'<tên hiện trong lời nhắc>'}.
  const CANON_PTR='canon.json', CANON_CACHE='dp_canon_cache_v1';
  let canonOnline=(()=>{ try { const o=JSON.parse(HOST.localStorage?.getItem(CANON_CACHE)||'null'); return o && typeof o.text==='string' && o.text.length>10000 ? o : null; } catch { return null; } })();
  // Đọc một đối tượng JSON {"dp":"<loại>",...} nằm trong trang /mobilebasic của Doc.
@@ -193,10 +194,11 @@
      let ptr=null; try { ptr=JSON.parse(await fetchGh(CANON_PTR, 8000, t=>{ try { return JSON.parse(t).dp==='tro'; } catch { return false; } })); } catch {}
      if (!ptr || ptr.dp!=='tro' || !/^[\w.-]{5,80}\.txt$/.test(String(ptr.canon||''))) { console.warn('[Đại Phụng] không đọc được canon.json trên GitHub, dùng bản lưu hoặc canon trong thẻ'); return; }
      canonFetched=true;
-     if (canonOnline && canonOnline.id===ptr.canon) return;
+     const banV=String(ptr.v??'');   // 1.93: số bản của gói
+     if (canonOnline && canonOnline.id===ptr.canon && String(canonOnline.v??'')===banV) return;
      const text=await fetchGh(ptr.canon, 15000, t=>t.length>10000 && !/^\s*</.test(t));
      if (text.length>10000 && !/^\s*</.test(text)) {
-       canonOnline={ id:ptr.canon, ten:String(ptr.ten||''), file:String(ptr.file||ptr.canon), text };
+       canonOnline={ id:ptr.canon, v:banV, ten:String(ptr.ten||''), file:String(ptr.file||ptr.canon), text };
        try { HOST.localStorage?.setItem(CANON_CACHE, JSON.stringify(canonOnline)); } catch {}
      } else console.warn('[Đại Phụng] tải gói canon '+ptr.canon+' không được, dùng bản lưu hoặc canon trong thẻ');
    } catch (e) { console.warn('[Đại Phụng] tải canon online lỗi', e); }
@@ -687,7 +689,7 @@ ${parsed.dossier}
    if(!n)return;
    try{
      const char=c.characters?.[c.characterId];
-     const ar=activeRules(c); const key=String(c.characterId)+':'+(char?.description?.length||0)+':'+(ar.online?'on'+ar.text.length:'off')+':'+(canonOnline?canonOnline.id:'thecanon');
+     const ar=activeRules(c); const key=String(c.characterId)+':'+(char?.description?.length||0)+':'+(ar.online?'on'+ar.text.length:'off')+':'+(canonOnline?canonOnline.id+'#'+String(canonOnline.v??''):'thecanon');
      const wbName=c.chatMetadata?.dp_wb_name||'', wbKey=key+'|'+wbName+'|'+(c.chatMetadata?.dp_wb_hash||'');
      if(fixed.key!==wbKey){
        let wbText='';
