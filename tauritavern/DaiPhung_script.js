@@ -1,4 +1,5 @@
-// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.93, 31/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// Đại Phụng — Tóm tắt chat (script nhúng trong thẻ, chạy bằng Tavern Helper). Bản 1.94, 31/12/2026 (bản Gemini, đi với luật GM bản TauriTavern v130-TT9).
+// 1.94: bỏ việc tự mở hộp Tóm tắt khi bộ đếm chạm ngưỡng (người dùng: không cần thông báo). Bộ đếm vẫn đổi đỏ ở ngưỡng; tóm tắt bằng nút Tóm tắt.
 // 1.93: canon.json có thêm số bản "v". Trước đây script nhớ gói canon đã tải theo tên tệp, nên sửa nội dung gói mà giữ tên tệp thì máy đã tải không nhận bản sửa (bản sửa gói 4 ngày 28/12 vì thế không tới máy). Nay tên tệp hoặc số bản khác bản đang lưu là tải lại; tải không được thì vẫn dùng bản đang lưu và lần mở sau thử lại.
 // 1.92: sửa lỗi "Giọng VieNeu không đọc được: The operation was aborted" khi chạm sang đoạn khác: việc tạo tiếng vừa bị huỷ vẫn còn nằm trong sổ thêm một nhịp nên lần đọc mới vớ lại đúng nó. Giờ việc bị huỷ được gỡ khỏi sổ ngay; phần cần đọc mà chưa có việc thì dọn cả hàng chờ để nó được tạo trước, các phần sau xếp lại phía sau; lỡ còn vướng một việc bị huỷ thì tự tạo lại một lần thay vì báo lỗi. Thêm công tắc "Giọng VieNeu: phát ngay trong lúc tạo" (dp_vn_dan, mặc định bật) trong bảng Model; tắt thì mỗi phần chờ tạo xong mới phát bằng bộ phát tệp. Các phần liền nhau đã có tiếng được nối thành một tệp WAV và phát một mạch (như giọng Gemini), vì khi màn hình tắt script không sang được phần kế: lượt đã tạo xong hết thì đọc từ đầu tới cuối không cần script thức giữa chừng.
 // 1.91: giọng VieNeu phát ngay trong lúc tạo (bộ đọc nhả tiếng từng mẩu, script phát luôn bằng bộ phát dần của chính gói) nên không còn cắt phần đầu thật ngắn; mỗi phần tạo xong thì lưu vào kho trên máy như giọng Gemini (nghe lại, tắt app mở lại không tạo lại); trong lúc đọc tạo sẵn dần các phần còn lại của lượt; nhảy chỗ thì huỷ ngay phần đang tạo dở không còn cần, và nếu chỗ chọn nằm giữa một phần chưa có tiếng thì tạo thẳng từ đoạn đó. Tốc độ đọc khác 1 hoặc máy chưa cho mở tiếng thì phần chưa có tiếng vẫn chờ tạo xong mới phát như 1.90.
@@ -115,7 +116,7 @@
    return Number.isFinite(n)&&n>0?Math.floor(n):0;
  }
  // 1.39: luật và canon tải từ kho GitHub (thư mục tauritavern), không còn dùng Google Doc.
- const SCRIPT_VER='1.93';
+ const SCRIPT_VER='1.94';
  let rulesFetched=false, canonFetched=false;
  const GH_BASE='https://raw.githubusercontent.com/ning16th3-ops/daiphung-userscripts/main/tauritavern/', RULES_FILE='luat.txt', RULES_CACHE='dp_rules_cache_v1';
  // 1.50: đường chính lỗi hoặc trả về thứ không dùng được thì thử jsDelivr; ghi lại đường đã dùng cho dòng tình trạng.
@@ -672,17 +673,6 @@ ${parsed.dossier}
    }catch(e){console.warn('[Đại Phụng bộ đếm thật]',e);}
    return {tokens:Math.round(total*RATIO), exact:false, last:0};
  }
- // 1.9: chạm ngưỡng thì tự mở hộp Tóm tắt (hộp xác nhận sẵn có của compact). Huỷ thì đợi thêm 20 tin mới hỏi lại.
- let asking=false;
- async function autoAsk(){
-   try {
-     const c=getCtx(); if (busy || asking || !c.chatMetadata || c.groupId) return;
-     const len=c.chat.length, last=Number(c.chatMetadata.dp_hoi_tomtat);
-     if (Number.isFinite(last) && len-last<20 && len>=last) return;
-     c.chatMetadata.dp_hoi_tomtat=len; try { (c.saveMetadataDebounced||c.saveMetadata)?.call(c); } catch {}
-     asking=true; await compact();
-   } catch (e) { console.warn('[Đại Phụng tự nhắc tóm tắt]', e); } finally { asking=false; }
- }
  async function updateCounter(){
    const id=++serial;
    const c=getCtx(),n=ensureCounter();
@@ -707,7 +697,6 @@ ${parsed.dossier}
      n.textContent='≈ '+Math.round(shown/1000)+'k / '+Math.round(LIMIT/1000)+'k'+(short?' · ⚠ Ngữ cảnh '+Math.round(ctxLimit/1000)+'k':'');
      n.style.color=shown>=LIMIT?'#f44336':short?'#e0a040':'';
      n.style.fontWeight=(shown>=LIMIT||short)?'700':'400';
-     if(shown>=LIMIT) setTimeout(autoAsk,800);
      n.title=(real.exact?'Số token thật model nhận ở lượt gần nhất ('+Math.round(real.last/1000)+'k) cộng phần mới.':'Chưa có số thật của lượt nào, đang lấy ước tính của app nhân '+RATIO+'.')+' Ước tính của app: '+Math.round(total/1000)+'k (luật + canon '+Math.round(fixed.tokens/1000)+'k, chat '+Math.round(chatTokens/1000)+'k).'+(low?' Ô Context của ứng dụng đang thấp: đặt từ 320000 trở lên (ví dụ 1000000), không thì lịch sử bị cắt trước khi tới mốc tóm tắt.':high?' Ô Context của ứng dụng đang quá cao: đặt 170000, không thì lời nhắc có thể vượt 250k token và bị Google từ chối.':'');
    }catch(e){console.warn('[Đại Phụng bộ đếm]',e);}
  }
@@ -2613,5 +2602,5 @@ ${parsed.dossier}
  try { eventOn(getButtonEvent('Gen lại'), genLai); } catch (e) { console.warn('[Đại Phụng nút Gen lại]', e); }
  try { eventOn(getButtonEvent('Đọc'), docLuot); if (tavern_events.CHAT_CHANGED) eventOn(tavern_events.CHAT_CHANGED, ()=>{ stopDoc(); dongKhungTen(); dongKhungNho(); raState=[]; memCache.key=''; }); } catch (e) { console.error('[Đại Phụng đọc]', e); }
  try { if (tavern_events.CHAT_COMPLETION_PROMPT_READY) eventOn(tavern_events.CHAT_COMPLETION_PROMPT_READY, memoryPrompt); } catch (e) { console.warn('[Đại Phụng trí nhớ]', e); }
- HOST.__DaiPhungTomTat={vnNoi,vnDau,vnBoNoi,vnViec,vnHuyTru,vnSanSang,vnDuoi,vnPhatDan,vnDanDuoc,vnGiong,vnNap,vnDemMa,getVn:()=>vn,ggDonRam,ensureCounter,goHangNut,docNguon,tiengOn,vvGiong,vvNap,getVv:()=>vv,genLai,tamDung,ggChia,ggKhoa,ggToiDa,ggDiaLay,docLuot,ggDan,ggGui,ggThu,ggNoi,ggGoc,ggGiong,ggModel,getGg:()=>gg,docAm,vietBaiTom,diemNoi,catDau,lenhNoi,baiDu,docBaiTom:parseResult,lenhTom:buildCommand,docToc,cleanLine,vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,autoAsk,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
+ HOST.__DaiPhungTomTat={vnNoi,vnDau,vnBoNoi,vnViec,vnHuyTru,vnSanSang,vnDuoi,vnPhatDan,vnDanDuoc,vnGiong,vnNap,vnDemMa,getVn:()=>vn,ggDonRam,ensureCounter,goHangNut,docNguon,tiengOn,vvGiong,vvNap,getVv:()=>vv,genLai,tamDung,ggChia,ggKhoa,ggToiDa,ggDiaLay,docLuot,ggDan,ggGui,ggThu,ggNoi,ggGoc,ggGiong,ggModel,getGg:()=>gg,docAm,vietBaiTom,diemNoi,catDau,lenhNoi,baiDu,docBaiTom:parseResult,lenhTom:buildCommand,docToc,cleanLine,vuotLai,sauVuotLoi,wdArm,doiCongTac,congTacHtml,chamBa,getDoc:()=>doc,dongBangNV,gapKyUc,tienTrinh,moKhungTen,thongBao,tbQuyen,canonOf,loadCanonOnline,decodeDocObject,rulesPrompt,activeRules,loadRulesOnline,decodeDocPage,stopPoint,autoOn,editModels,onQuota,applyTail,oocTarget,dropOldSwipe,pickTop,stickyToasts,parseChinh,applyChinh,chinhOf,onOocReceived,oocFlow,rewriteLast,getOoc:()=>oocFor,migrateNotes,migrateSec5,sec5Lines,cutSec5,htaOf,saveHta,hsLines,addHtaFrom,doiHs,tachTen,cutNguoiChoi,gopHs,migrateHta,addSkipBtn,buzz,fetchGh,ghVia,errKind,genError,wdFire,getGen:()=>gen,cutQuanHe,addNotesFrom,ganGiong,gopTrung,thayDanhSach,takeLuuY,migrateLuuY,statusLine,speechItems,itemIndexFor,nameAt,moKhungTen,dongKhungTen,moKhungNho,dongKhungNho,raLai,parseRa,getRa:()=>raState,onChatTap,firstVisible,startDoc,speechChunks,docLuot,stopDoc,voiceForDoc,insertCanon,closeGoiY,onGoiYClick,errKind,onApiErrorMessage,restoreTam,splitModel,syncWorldbook,wbEntries,packetInPrompt,fnv,buildMemory,presentKeys,memoryText,memoryPrompt,trimPacket,onQuota,setModel,order,get lastMemory(){return lastMemory;},parseGoiY,renderGoiY,compact,updateCounter,realTokens,parseResult,buildCommand,buildPacket,readQuests,questsHtml,showQuests,ensureDice,rollLine,keepTurns:KEEP_TURNS,threshold:LIMIT,get lastRaw(){return lastRaw;}};
 })();
